@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🍃 P2P 檔案傳輸大師</title>
+    <title>🍃 P2P 檔案傳輸大師 V2</title>
     <!-- 引入可愛的圓體字型 -->
     <link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -74,6 +74,13 @@
         .progress-container { width: 100%; background-color: #f0f0f0; border-radius: 15px; overflow: hidden; margin-top: 10px; display: none; height: 18px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);}
         .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #89f7fe, #66a6ff); transition: width 0.1s linear; }
         .progress-text { font-size: 13px; color: #888; text-align: center; margin-top: 5px; display: none; }
+    
+        .detail {font-size: 13px; color:#526b81; overflow-wrap:anywhere; margin:8px 0;}
+        .file-item {min-width:0; gap:5px;}
+        .file-item button {font-size:12px; padding:5px 10px; margin:0;}
+        button:focus-visible, a:focus-visible {outline:3px solid #3469a8; outline-offset:3px;}
+        #messages {margin-top:12px;}
+        @media(max-width:420px){body{padding:12px}.box{padding:14px}#messages{grid-template-columns:repeat(2,minmax(0,1fr))}}
     </style>
 </head>
 <body>
@@ -96,23 +103,26 @@
 
     <h2>
         <svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg>
-        P2P 檔案傳輸大師
+        P2P 檔案傳輸大師 V2
     </h2>
     
     <div class="box" style="text-align: center;">
         <p id="status" style="font-weight: bold; color: #5c9ce6; font-size: 18px;">正在召喚網路精靈中...</p>
+        <button id="reconnectBtn" class="btn-select" style="display:none" onclick="reconnect()">重新連線</button>
+        <div id="diagnostics" class="detail" aria-live="polite"></div>
     </div>
 
     <div class="box" id="hostBox" style="display: none; text-align: center;">
         <label>📱 <b>請用另一台裝置掃描 QR Code 連線：</b></label><br>
-        <div id="qrcode"></div>
+        <div id="qrcode"></div><br>
+        <button class="btn-select" onclick="copyLink()">複製連線網址</button>
     </div>
 
     <div class="box" id="transferBox" style="display: none;">
-        <label>💧 <b>1. 選擇要傳送的檔案 (可多選，大檔案也沒問題喔！)：</b></label><br><br>
+        <label>💧 <b>1. 選擇要傳送的檔案 (可多選，請保持兩台裝置的網頁開啟)：</b></label><br><br>
         
         <input type="file" id="fileInput" multiple style="display: none;" onchange="updateFileList(this)">
-        <button class="btn-select" onclick="document.getElementById('fileInput').click()">📁 選擇檔案</button>
+        <button id="selectBtn" class="btn-select" onclick="document.getElementById('fileInput').click()">📁 選擇檔案</button>
         
         <div id="fileListPreview"></div>
         <button id="sendBtn" class="btn-send" onclick="sendSelectedFiles()">🚀 開始傳送</button>
@@ -120,6 +130,8 @@
         <!-- 傳送進度條 -->
         <div id="sendProgressContainer" class="progress-container"><div id="sendProgressBar" class="progress-bar"></div></div>
         <div id="sendProgressText" class="progress-text"></div>
+        <div id="batchInfo" class="detail" aria-live="polite"></div>
+        <button id="cancelBtn" class="btn-select" style="display:none" onclick="cancelSend()">停止傳送</button>
     </div>
 
     <div class="box">
@@ -130,192 +142,191 @@
         <div id="recvProgressText" class="progress-text"></div><br>
 
         <button id="downloadAllBtn" class="btn-download-all" onclick="downloadAllFiles()">🎁 一鍵下載全部</button>
+        <div id="receivedSummary" class="detail">尚未接收檔案</div>
+        <button id="clearBtn" class="btn-select" style="display:none" onclick="clearReceived()">清空已接收檔案</button>
+        <label class="detail"><input type="checkbox" id="previewToggle" onchange="refreshPreviews()"> 顯示圖片縮圖（大量照片建議關閉）</label>
         <div id="messages"></div>
     </div>
 
     <script>
-        const peer = new Peer();
-        let connection = null;
-        let selectedFiles = []; 
-        let receivedFilesList = []; 
-        
-        const CHUNK_SIZE = 128 * 1024; 
-
-        const urlParams = new URLSearchParams(window.location.search);
-        const targetPeerId = urlParams.get('peerId');
-
-        peer.on('open', (id) => {
-            if (targetPeerId) {
-                updateStatus('🔍 尋找目標裝置中...', '#f0ad4e');
-                connection = peer.connect(targetPeerId, { reliable: true });
-                setupConnection(connection);
-            } else {
-                updateStatus('⏳ 等待好夥伴掃描連線中...', '#4a90e2');
-                document.getElementById('hostBox').style.display = 'block';
-                const connectUrl = window.location.href.split('?')[0] + '?peerId=' + id;
-                new QRCode(document.getElementById("qrcode"), { text: connectUrl, width: 180, height: 180, colorDark: "#5c9ce6", colorLight: "#ffffff" });
-            }
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const CHUNK_SIZE = 12 * 1024;
+    const WINDOW_SIZE = 256 * 1024;
+    const HIGH_WATER = 512 * 1024;
+    const TIMEOUT = 30000;
+    const VERSION = 2;
+    const targetPeerId = new URLSearchParams(location.search).get('peerId');
+    let peer, connection = null, myId = '', connectUrl = '', selectedFiles = [], receivedFilesList = [];
+    let sending = false, cancelled = false, incoming = null, incomingTimer = null, pending = null;
+    let sequence = 0, ready = false, downloading = false, connectTimer = null;
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+    const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1)+' KB' : (n/1048576).toFixed(2)+' MB';
+    const msg = e => e && e.message ? e.message : String(e);
+    function updateStatus(t,c='#4a90e2') { $('status').textContent=t; $('status').style.color=c; }
+    function diagnostic(t) { $('diagnostics').textContent=t; }
+    function showProgress(type,p,t) { $(type+'ProgressContainer').style.display='block'; $(type+'ProgressText').style.display='block'; $(type+'ProgressBar').style.width=Math.min(100,Math.max(0,p))+'%'; $(type+'ProgressText').textContent=t; }
+    function hideProgress(type) { $(type+'ProgressContainer').style.display='none'; $(type+'ProgressText').style.display='none'; }
+    function showHost() {
+        if(targetPeerId || !myId) return;
+        $('hostBox').style.display='block';
+        const u=new URL(location.href); u.searchParams.set('peerId',myId); u.hash=''; connectUrl=u.href;
+        $('qrcode').textContent='';
+        if(typeof QRCode==='function') new QRCode($('qrcode'),{text:connectUrl,width:180,height:180,colorDark:'#5c9ce6',colorLight:'#ffffff'});
+        else $('qrcode').textContent='QR Code 載入失敗，請複製網址。';
+    }
+    async function copyLink(){try{await navigator.clipboard.writeText(connectUrl);diagnostic('已複製連線網址。');}catch(e){prompt('請複製網址',connectUrl);}}
+    function initPeer(){
+        if(typeof Peer!=='function'){updateStatus('PeerJS 載入失敗，請檢查網路後重新整理。','#d9534f');return;}
+        peer=new Peer();
+        peer.on('open',id=>{myId=id;if(targetPeerId) connectToTarget(); else {showHost();updateStatus('等待另一台裝置掃描 QR Code');}});
+        peer.on('connection',c=>{if(connection || sending){c.close();return;}setupConnection(c);});
+        peer.on('error',e=>{diagnostic('PeerJS：'+msg(e));if(connection&&!ready) failConnection(connection,'建立連線失敗：'+msg(e));else if(!connection){updateStatus('連線服務異常','#d9534f');$('reconnectBtn').style.display='inline-block';}});
+        peer.on('disconnected',()=>{diagnostic('信令服務暫時斷線；已建立的傳輸可能仍可運作。');if(!connection)$('reconnectBtn').style.display='inline-block';});
+    }
+    function connectToTarget(){if(connection||!peer||!peer.open)return;updateStatus('尋找目標裝置中…');setupConnection(peer.connect(targetPeerId,{reliable:true,serialization:'binary',metadata:{version:VERSION}}));}
+    function reconnect(){
+        if(connection||sending)return;
+        $('reconnectBtn').style.display='none';
+        if(!peer||peer.destroyed){initPeer();return;}
+        if(peer.disconnected){try{peer.reconnect();}catch(e){diagnostic(msg(e));$('reconnectBtn').style.display='inline-block';}return;}
+        if(targetPeerId)connectToTarget();else{showHost();updateStatus('等待另一台裝置重新掃描');}
+    }
+    function rejectPending(reason){if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(new Error(reason));}}
+    function resetIncoming(){clearTimeout(incomingTimer);incomingTimer=null;incoming=null;}
+    function failConnection(c,reason){
+        if(connection!==c)return;
+        connection=null;ready=false;clearTimeout(connectTimer);rejectPending(reason);resetIncoming();
+        updateStatus(reason,'#d9534f');diagnostic('已保留成功接收的檔案及尚未確認的傳送清單。');
+        $('reconnectBtn').style.display='inline-block';showHost();renderSelection();
+        try{c.close();}catch(e){}
+    }
+    function assertConnection(c){if(cancelled)throw new Error('使用者已停止傳送');if(connection!==c||!c.open||!ready||c.dataChannel?.readyState!=='open')throw new Error('資料通道已中斷');}
+    function sendControl(c,d){if(connection!==c||!c.open)throw new Error('資料通道已中斷');c.send(d);}
+    function setupConnection(c){
+        connection=c;ready=false;clearTimeout(connectTimer);
+        connectTimer=setTimeout(()=>failConnection(c,'建立連線或版本確認逾時（請兩端使用 V2）'),TIMEOUT);
+        c.on('open',()=>{if(connection!==c)return;try{sendControl(c,{type:'hello-v2',version:VERSION});}catch(e){failConnection(c,msg(e));}});
+        c.on('data',d=>{if(connection!==c)return;try{handleData(c,d);}catch(e){failConnection(c,'接收處理失敗：'+msg(e));}});
+        c.on('error',e=>failConnection(c,'傳輸錯誤：'+msg(e)));
+        c.on('close',()=>failConnection(c,'連線已中斷，請重新連線。'));
+    }
+    function markReady(){if(ready)return;ready=true;clearTimeout(connectTimer);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic('V2 接收確認模式已啟用');renderSelection();}
+    function armIncoming(c){clearTimeout(incomingTimer);incomingTimer=setTimeout(()=>failConnection(c,'接收檔案逾時：'+(incoming?.filename||'')),TIMEOUT);}
+    function handleData(c,d){
+        if(!d||typeof d!=='object')throw new Error('無效訊息');
+        if(d.type==='hello-v2'){if(d.version!==VERSION)throw new Error('版本不相容');sendControl(c,{type:'hello-ack-v2',version:VERSION});markReady();return;}
+        if(d.type==='hello-ack-v2'){if(d.version!==VERSION)throw new Error('版本不相容');markReady();return;}
+        if(!ready)throw new Error('請兩端更新為 V2');
+        if(d.type==='ack'){
+            if(pending&&d.id===pending.id&&d.stage===pending.stage&&d.bytes===pending.bytes){const p=pending;pending=null;clearTimeout(p.timer);p.resolve();}
+            return;
+        }
+        if(d.type==='header'){
+            if(incoming)throw new Error('上一個檔案尚未完成');
+            if(typeof d.id!=='string'||typeof d.filename!=='string'||!Number.isSafeInteger(d.size)||d.size<0)throw new Error('檔案資訊不合法');
+            incoming={id:d.id,filename:d.filename,filetype:typeof d.filetype==='string'?d.filetype:'',size:d.size,bytes:0,parts:[],lastUI:0};
+            armIncoming(c);showProgress('recv',0,'準備接收：'+incoming.filename+' · '+fmt(incoming.size));
+            sendControl(c,{type:'ack',id:d.id,stage:'header',bytes:0});return;
+        }
+        if(!incoming||d.id!==incoming.id)throw new Error('檔案識別碼不符');
+        if(d.type==='chunk'){
+            if(!(d.data instanceof ArrayBuffer)||d.data.byteLength===0||d.data.byteLength>CHUNK_SIZE||d.offset!==incoming.bytes||incoming.bytes+d.data.byteLength>incoming.size)throw new Error('檔案分塊大小或順序錯誤');
+            incoming.parts.push(d.data);incoming.bytes+=d.data.byteLength;armIncoming(c);
+            const now=Date.now();if(now-incoming.lastUI>=100||incoming.bytes===incoming.size){incoming.lastUI=now;showProgress('recv',incoming.size?100*incoming.bytes/incoming.size:100,'接收中：'+incoming.filename+' · '+fmt(incoming.bytes)+' / '+fmt(incoming.size));}return;
+        }
+        if(d.type==='checkpoint'){
+            if(d.bytes!==incoming.bytes)throw new Error('分段接收長度不符');armIncoming(c);sendControl(c,{type:'ack',id:d.id,stage:'checkpoint',bytes:incoming.bytes});return;
+        }
+        if(d.type==='eof'){
+            if(incoming.bytes!==incoming.size||d.bytes!==incoming.size)throw new Error('檔案長度不符');
+            const f=incoming;const blob=new Blob(f.parts,{type:f.filetype});if(blob.size!==f.size)throw new Error('檔案組合失敗');
+            const item={filename:f.filename,filetype:f.filetype,size:blob.size,url:URL.createObjectURL(blob)};
+            receivedFilesList.push(item);resetIncoming();f.parts.length=0;
+            displayReceivedFile(item);updateReceivedSummary();showProgress('recv',100,'接收完成：'+f.filename+' · '+fmt(f.size));
+            sendControl(c,{type:'ack',id:f.id,stage:'eof',bytes:f.size});return;
+        }
+        throw new Error('未知傳輸訊息');
+    }
+    async function waitCapacity(c){
+        let last=Infinity,lastProgress=Date.now();
+        while(true){assertConnection(c);const queued=c.dataChannel.bufferedAmount||0,internal=c.bufferSize||0;if(queued<=HIGH_WATER&&internal===0)return;
+            const pressure=queued+internal*CHUNK_SIZE;if(pressure<last){lastProgress=Date.now();last=pressure;}
+            if(Date.now()-lastProgress>=TIMEOUT)throw new Error('傳輸緩衝區 30 秒未下降');await delay(25);
+        }
+    }
+    async function transmit(c,d){await waitCapacity(c);assertConnection(c);c.send(d);}
+    async function withAck(c,d,stage,bytes){
+        await waitCapacity(c);assertConnection(c);
+        return new Promise((resolve,reject)=>{
+            const p={id:d.id,stage,bytes,resolve,reject,timer:null};pending=p;
+            p.timer=setTimeout(()=>{if(pending===p){pending=null;reject(new Error('等待接收確認逾時：'+stage));}},TIMEOUT);
+            try{c.send(d);}catch(e){clearTimeout(p.timer);if(pending===p)pending=null;reject(e);}
         });
-
-        peer.on('connection', (conn) => {
-            connection = conn;
-            setupConnection(connection);
-            document.getElementById('hostBox').style.display = 'none';
-        });
-
-        let receiveBuffer = [];
-        let incomingFileInfo = null;
-        let receivedBytes = 0;
-
-        function setupConnection(conn) {
-            conn.on('open', () => {
-                updateStatus('🎉 連線成功！可以互相丟檔案囉！', '#3b8a6a');
-                document.getElementById('transferBox').style.display = 'block';
-            });
-
-            conn.on('data', (data) => {
-                if (data.type === 'header') {
-                    incomingFileInfo = data;
-                    receiveBuffer = [];
-                    receivedBytes = 0;
-                    showProgress('recv', 0, incomingFileInfo.filename + ' (接收中)');
-                } 
-                else if (data.type === 'chunk') {
-                    receiveBuffer.push(data.data);
-                    receivedBytes += data.data.byteLength;
-                    const percent = Math.floor((receivedBytes / incomingFileInfo.size) * 100);
-                    showProgress('recv', percent, `接收中: ${incomingFileInfo.filename} (${percent}%)`);
-                } 
-                else if (data.type === 'eof') {
-                    const blob = new Blob(receiveBuffer, { type: incomingFileInfo.filetype });
-                    const url = URL.createObjectURL(blob);
-                    
-                    receivedFilesList.push({ url: url, filename: incomingFileInfo.filename });
-                    document.getElementById('downloadAllBtn').style.display = 'block';
-                    
-                    displayReceivedFile(url, incomingFileInfo.filename, incomingFileInfo.filetype);
-                    showProgress('recv', 100, '✅ 接收完成！');
-                    setTimeout(() => hideProgress('recv'), 3000);
+    }
+    function updateFileList(input){if(sending)return;selectedFiles=Array.from(input.files);renderSelection();$('batchInfo').textContent='';}
+    function renderSelection(){
+        const preview=$('fileListPreview'),sendBtn=$('sendBtn');preview.textContent='';
+        if(selectedFiles.length){const h=document.createElement('b');h.textContent='待傳送 '+selectedFiles.length+' 個檔案 · '+fmt(selectedFiles.reduce((a,f)=>a+f.size,0));preview.appendChild(h);
+            for(const f of selectedFiles){const row=document.createElement('div');row.textContent='✨ '+f.name+' ('+fmt(f.size)+')';preview.appendChild(row);}}
+        sendBtn.style.display=selectedFiles.length?'block':'none';sendBtn.textContent='🚀 傳送這 '+selectedFiles.length+' 個檔案';sendBtn.disabled=sending||!ready;
+        $('selectBtn').disabled=sending;$('fileInput').disabled=sending;$('cancelBtn').style.display=sending?'inline-block':'none';
+        $('reconnectBtn').disabled=sending;
+    }
+    function cancelSend(){if(!sending)return;cancelled=true;if(connection)failConnection(connection,'已停止傳送，重新連線後可重送未確認的檔案。');}
+    async function sendSelectedFiles(){
+        if(sending||!ready||!connection||!selectedFiles.length)return;
+        const c=connection,batch=selectedFiles.slice(),total=batch.reduce((n,f)=>n+f.size,0),started=Date.now();
+        let done=0,doneBytes=0,current=null;
+        sending=true;cancelled=false;renderSelection();
+        try{
+            for(const file of batch){
+                current=file;assertConnection(c);const id=myId+'-'+Date.now()+'-'+(++sequence);
+                updateStatus('傳送中 ('+(done+1)+'/'+batch.length+')');showProgress('send',0,'準備：'+file.name);
+                await withAck(c,{type:'header',id,filename:file.name,filetype:file.type,size:file.size},'header',0);
+                let offset=0,confirmed=0,lastUI=0;
+                while(offset<file.size){
+                    assertConnection(c);const part=file.slice(offset,Math.min(file.size,offset+CHUNK_SIZE));const data=await part.arrayBuffer();
+                    await transmit(c,{type:'chunk',id,offset,data});offset+=data.byteLength;
+                    if(offset-confirmed>=WINDOW_SIZE||offset===file.size){await withAck(c,{type:'checkpoint',id,bytes:offset},'checkpoint',offset);confirmed=offset;}
+                    const now=Date.now();if(now-lastUI>=100||offset===file.size){lastUI=now;showProgress('send',file.size?100*confirmed/file.size:100,file.name+' · 已確認 '+fmt(confirmed)+' / '+fmt(file.size));const sec=Math.max((now-started)/1000,.1);$('batchInfo').textContent='已完成 '+done+'/'+batch.length+' · '+fmt(doneBytes+confirmed)+' / '+fmt(total)+' · '+fmt((doneBytes+confirmed)/sec)+'/s';}
                 }
-            });
-
-            conn.on('close', () => {
-                updateStatus('❌ 哎呀，連線斷開了，請重新整理網頁。', '#d9534f');
-                document.getElementById('transferBox').style.display = 'none';
-            });
-        }
-
-        function updateFileList(inputElement) {
-            selectedFiles = Array.from(inputElement.files);
-            const preview = document.getElementById('fileListPreview');
-            const sendBtn = document.getElementById('sendBtn');
-            
-            if (selectedFiles.length > 0) {
-                preview.innerHTML = `已準備好 <b>${selectedFiles.length}</b> 個寶物：<br>` + 
-                                    selectedFiles.map(f => `✨ ${f.name} (${(f.size/1024/1024).toFixed(2)} MB)`).join('<br>');
-                sendBtn.style.display = 'block';
-                sendBtn.innerText = `🚀 傳送這 ${selectedFiles.length} 個檔案`;
-            } else {
-                preview.innerHTML = '';
-                sendBtn.style.display = 'none';
+                await withAck(c,{type:'eof',id,bytes:file.size},'eof',file.size);
+                done++;doneBytes+=file.size;selectedFiles.shift();showProgress('send',100,'已確認收到：'+file.name);$('batchInfo').textContent='已完成 '+done+'/'+batch.length+' · '+fmt(doneBytes)+' / '+fmt(total);
             }
+            $('fileInput').value='';updateStatus('🎉 全部 '+done+' 個檔案已確認接收！','#3b8a6a');diagnostic('每個檔案均通過接收端長度確認。');
+        }catch(e){const reason='傳送停止：'+(current?.name||'')+' · '+msg(e);if(connection===c)failConnection(c,reason);else updateStatus(reason,'#d9534f');$('batchInfo').textContent='已確認 '+done+'/'+batch.length+'；剩餘 '+selectedFiles.length+' 個可重新傳送（最後一個未確認檔案可能已收到）。';}
+        finally{sending=false;cancelled=false;renderSelection();}
+    }
+    function displayReceivedFile(item){
+        const card=document.createElement('div');card.className='file-item';item.card=card;
+        const name=document.createElement('div');name.className='file-name';name.title=item.filename;name.textContent=item.filename;
+        const icon=document.createElement('div');icon.className='file-icon';icon.textContent=item.filetype.startsWith('image/')?'🖼️':'📄';item.icon=icon;
+        const size=document.createElement('div');size.className='detail';size.textContent=fmt(item.size);
+        const a=document.createElement('a');a.className='btn-dl-single';a.href=item.url;a.download=item.filename;a.textContent='📥 點我收下';
+        const remove=document.createElement('button');remove.className='btn-select';remove.textContent='移除';remove.onclick=()=>{if(downloading)return;if(confirm('確定移除此檔案？請先確認已下載。'))removeReceived(item);};
+        card.append(name,icon,size,a,remove);$('messages').prepend(card);applyPreview(item);
+    }
+    function applyPreview(item){
+        if(item.image){item.image.remove();item.image=null;}
+        item.icon.style.display='block';
+        if($('previewToggle').checked&&/^image\/(jpeg|png|gif|webp|bmp|avif)$/i.test(item.filetype)){
+            const img=document.createElement('img');img.className='preview';img.loading='lazy';img.decoding='async';img.alt=item.filename;img.src=item.url;item.icon.after(img);item.image=img;item.icon.style.display='none';
+            img.onerror=()=>{img.remove();item.image=null;item.icon.style.display='block';};
         }
-
-        async function sendSelectedFiles() {
-            if (!connection || !connection.open) return alert('尚未建立連線！');
-            if (selectedFiles.length === 0) return alert('請先選擇檔案');
-
-            const sendBtn = document.getElementById('sendBtn');
-            sendBtn.disabled = true;
-
-            for (let i = 0; i < selectedFiles.length; i++) {
-                const file = selectedFiles[i];
-                updateStatus(`🚀 正在用力傳送... (${i + 1}/${selectedFiles.length})`, '#4facfe');
-                
-                connection.send({ type: 'header', filename: file.name, filetype: file.type, size: file.size });
-                
-                let offset = 0;
-                while (offset < file.size) {
-                    if (connection.dataChannel && connection.dataChannel.bufferedAmount > 1024 * 1024 * 2) {
-                        await new Promise(r => setTimeout(r, 50));
-                        continue;
-                    }
-                    
-                    const chunk = file.slice(offset, offset + CHUNK_SIZE);
-                    const buffer = await chunk.arrayBuffer();
-                    connection.send({ type: 'chunk', data: buffer });
-                    
-                    offset += chunk.size;
-                    
-                    const percent = Math.floor((offset / file.size) * 100);
-                    showProgress('send', percent, `傳送中: ${file.name} (${percent}%)`);
-                }
-                
-                connection.send({ type: 'eof' });
-                await new Promise(resolve => setTimeout(resolve, 500)); 
-            }
-
-            updateStatus('🎉 所有寶物都順利送達囉！', '#3b8a6a');
-            sendBtn.disabled = false;
-            
-            document.getElementById('fileInput').value = '';
-            selectedFiles = [];
-            document.getElementById('fileListPreview').innerHTML = '';
-            sendBtn.style.display = 'none';
-            setTimeout(() => hideProgress('send'), 3000);
-        }
-
-        function showProgress(type, percent, text) {
-            document.getElementById(`${type}ProgressContainer`).style.display = 'block';
-            document.getElementById(`${type}ProgressText`).style.display = 'block';
-            document.getElementById(`${type}ProgressBar`).style.width = percent + '%';
-            document.getElementById(`${type}ProgressText`).innerText = text;
-        }
-        function hideProgress(type) {
-            document.getElementById(`${type}ProgressContainer`).style.display = 'none';
-            document.getElementById(`${type}ProgressText`).style.display = 'none';
-        }
-
-        function displayReceivedFile(url, filename, filetype) {
-            const msgDiv = document.getElementById('messages');
-            const fileItem = document.createElement('div');
-            fileItem.className = 'file-item';
-
-            const downloadBtn = `<a href="${url}" download="${filename}" class="btn-dl-single">📥 點我收下</a>`;
-            const nameLabel = `<div class="file-name" title="${filename}">${filename}</div>`;
-
-            if (filetype && filetype.startsWith('image/')) {
-                fileItem.innerHTML = `${nameLabel}<img class="preview" src="${url}">${downloadBtn}`;
-            } else {
-                fileItem.innerHTML = `${nameLabel}<div class="file-icon">📄</div>${downloadBtn}`;
-            }
-            
-            msgDiv.insertBefore(fileItem, msgDiv.firstChild);
-        }
-
-        async function downloadAllFiles() {
-            if (receivedFilesList.length === 0) return;
-            
-            for (let i = 0; i < receivedFilesList.length; i++) {
-                const file = receivedFilesList[i];
-                const a = document.createElement('a');
-                a.href = file.url;
-                a.download = file.filename;
-                a.style.display = 'none';
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                
-                await new Promise(resolve => setTimeout(resolve, 300));
-            }
-            alert('🎁 寶箱已開啟！全部下載中~\n(如果沒有反應，請檢查瀏覽器上方是否有阻擋「下載多個檔案」的權限喔)');
-        }
-
-        function updateStatus(msg, color) {
-            const el = document.getElementById('status');
-            el.innerText = msg;
-            el.style.color = color;
-        }
+    }
+    function refreshPreviews(){receivedFilesList.forEach(applyPreview);}
+    function updateReceivedSummary(){const n=receivedFilesList.length;$('receivedSummary').textContent=n?'已接收 '+n+' 個 · '+fmt(receivedFilesList.reduce((a,f)=>a+f.size,0))+'（下載後可移除以釋放資源）':'尚未接收檔案';$('clearBtn').style.display=n?'inline-block':'none';$('downloadAllBtn').style.display=n?'block':'none';}
+    function removeReceived(item){URL.revokeObjectURL(item.url);item.card.remove();receivedFilesList=receivedFilesList.filter(x=>x!==item);updateReceivedSummary();}
+    function clearReceived(){if(downloading||!receivedFilesList.length)return;if(!confirm('確定清空已接收的檔案？請先確認都已下載。'))return;for(const f of receivedFilesList.slice())removeReceived(f);hideProgress('recv');}
+    async function downloadAllFiles(){
+        if(downloading||!receivedFilesList.length)return;downloading=true;$('downloadAllBtn').disabled=true;$('clearBtn').disabled=true;
+        const batch=receivedFilesList.slice();
+        try{for(const f of batch){const a=document.createElement('a');a.href=f.url;a.download=f.filename;document.body.appendChild(a);a.click();a.remove();await delay(350);}diagnostic('已提出 '+batch.length+' 個下載要求；請確認瀏覽器是否允許多檔下載。');}
+        finally{downloading=false;$('downloadAllBtn').disabled=false;$('clearBtn').disabled=false;}
+    }
+    window.addEventListener('beforeunload',e=>{if(sending||incoming||receivedFilesList.length){e.preventDefault();e.returnValue='';}});
+    initPeer();
     </script>
 </body>
 </html>
