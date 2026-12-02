@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-TW"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>P2P V1 原生連線測試</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>*{box-sizing:border-box}body{margin:0;background:#f0f8ff;color:#36546c;font:16px/1.6 system-ui,sans-serif}main{max-width:650px;margin:auto;padding:18px}section{background:white;border:1px solid #dbe9f4;border-radius:18px;padding:18px;margin:14px 0}h1{font-size:23px;text-align:center;color:#3979b9}button,a.action{font:inherit;display:inline-block;background:#d4e9ff;color:#244f7c;border:0;border-radius:20px;padding:10px 16px;cursor:pointer;text-decoration:none;margin:4px}button:disabled{opacity:.5}#qrcode{display:inline-block;padding:12px;background:white}#link{display:block;word-break:break-all;font-size:13px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f9fd;border-radius:10px;padding:12px;max-height:420px;overflow:auto;font-size:12px}small{display:block;color:#64748b}#status{font-weight:bold} [hidden]{display:none!important}</style></head>
+<body><main><h1>🌱 V1 原生連線測試</h1><section><div id="status">正在啟動 PeerJS…</div><small id="role"></small><small id="ownId"></small><p>僅測試連線與短訊息，不傳送檔案。不加入自訂 ICE、版本握手或強制逾時。</p><a id="hostAgain" class="action">重新建立 QR Code</a></section>
+<section id="hostBox" hidden style="text-align:center"><b>請用另一台裝置掃描</b><br><div id="qrcode"></div><a id="link"></a><button id="copyLink">複製連線網址</button></section>
+<section><button id="ping" disabled>測試雙向訊息</button><span id="pingResult" aria-live="polite"></span></section>
+<section><b>連線紀錄（僅觀察，不干預連線）</b><pre id="log" aria-live="polite"></pre><button id="copyLog">複製紀錄</button><small>紀錄含裝置瀏覽器資訊及 ICE 伺服器名稱，不記錄候選 IP 或檔案內容。</small></section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);const lines=[];
+function log(s){lines.push(new Date().toLocaleTimeString()+' '+s);if(lines.length>200)lines.shift();$('log').textContent=lines.join('\n');$('log').scrollTop=$('log').scrollHeight;}
+function status(s){$('status').textContent=s;log(s);}
+async function copy(s){try{await navigator.clipboard.writeText(s);}catch(e){prompt('請複製',s);}}
+const base=location.href.split('?')[0].split('#')[0];$('hostAgain').href=base;
+const targetPeerId=new URLSearchParams(location.search).get('peerId');
+$('role').textContent=targetPeerId?'角色：掃描端':'角色：QR Code 顯示端';
+$('copyLog').onclick=()=>copy('V1 原生測試\n'+navigator.userAgent+'\n'+$('role').textContent+'\n'+lines.join('\n'));
+log('HTTPS 安全環境：'+window.isSecureContext+'；PeerJS 固定版本：1.5.2');
+let connection=null;let peer;let pingAt=0;let pingToken='';
+function observe(conn){const pc=conn.peerConnection;if(!pc){log('目前尚無 PeerConnection 物件');return;}
+const report=()=>log('ICE='+pc.iceConnectionState+' | WebRTC='+(pc.connectionState||'未知')+' | gathering='+pc.iceGatheringState+' | signaling='+pc.signalingState);
+for(const event of ['iceconnectionstatechange','connectionstatechange','icegatheringstatechange','signalingstatechange'])pc.addEventListener(event,report);
+const counts={host:0,srflx:0,relay:0,prflx:0};
+pc.addEventListener('icecandidate',e=>{if(e.candidate){const t=e.candidate.type||(/ typ (\w+)/.exec(e.candidate.candidate||'')||[])[1]||'other';counts[t]=(counts[t]||0)+1;log('候選 '+Object.entries(counts).map(([k,v])=>k+'='+v).join(' '));}else log('候選收集完成');});
+pc.addEventListener('icecandidateerror',e=>log('ICE 服務錯誤 '+e.errorCode+' | '+(e.url||'未知服務')+' | '+(e.errorText||'')));report();}
+function setupConnection(conn){
+ conn.on('open',()=>{status('🎉 資料通道已開啟，V1 原生連線成功');$('hostBox').hidden=true;$('ping').disabled=false;});
+ conn.on('close',()=>{status('連線已關閉（PeerJS 事件）');$('ping').disabled=true;});
+ conn.on('error',e=>log('DataConnection 錯誤：'+(e.type||'')+' '+(e.message||e)));
+ conn.on('data',d=>{if(d?.type==='v1-test-ping'){log('收到測試訊息，回覆對方');try{conn.send({type:'v1-test-pong',token:d.token});}catch(e){log('回覆失敗：'+e.message);}}else if(d?.type==='v1-test-pong'&&d.token===pingToken){$('pingResult').textContent='雙向訊息成功（'+Math.round(performance.now()-pingAt)+' ms）';log($('pingResult').textContent);}});
+ try{observe(conn);}catch(e){log('診斷監聽失敗：'+e.message);}
+}
+$('ping').onclick=()=>{if(!connection?.open)return;pingAt=performance.now();pingToken=String(Date.now());$('pingResult').textContent='已送出，等待回覆…';try{connection.send({type:'v1-test-ping',token:pingToken});}catch(e){log('測試傳送失敗：'+e.message);}};
+if(typeof Peer!=='function'||typeof RTCPeerConnection!=='function'){status('PeerJS 或 WebRTC 未載入，請檢查瀏覽器與網路');}else{
+// V1 original default constructor and outgoing connection options.
+peer=new Peer();
+peer.on('open',id=>{log('信令服務已連線');$('ownId').textContent='本機代碼：'+id;if(targetPeerId){status('尋找目標裝置中…');connection=peer.connect(targetPeerId,{reliable:true});setupConnection(connection);}else{status('等待另一台裝置掃描');$('hostBox').hidden=false;const url=base+'?peerId='+encodeURIComponent(id);$('link').textContent=url;$('link').href=url;$('copyLink').onclick=()=>copy(url);if(typeof QRCode==='function')new QRCode($('qrcode'),{text:url,width:180,height:180,colorDark:'#5c9ce6',colorLight:'#ffffff'});else log('QR Code 套件未載入，可複製網址');}});
+peer.on('connection',conn=>{log('收到對方連線邀請');connection=conn;setupConnection(connection);$('hostBox').hidden=true;});
+peer.on('error',e=>log('PeerJS 錯誤：'+(e.type||'')+' '+(e.message||e)));
+peer.on('disconnected',()=>log('信令服務已斷線（不主動關閉資料通道）'));
+peer.on('close',()=>log('PeerJS 已關閉'));
+}
+</script></body></html>

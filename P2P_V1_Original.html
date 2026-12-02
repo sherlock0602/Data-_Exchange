@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍃 P2P 檔案傳輸大師</title>
+    <!-- 引入可愛的圓體字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { 
+            font-family: 'Zen Maru Gothic', 'Varela Round', sans-serif; 
+            padding: 20px; max-width: 650px; margin: 0 auto; line-height: 1.6;
+            background-color: #f0f8ff; /* 粉藍色背景 (AliceBlue) */
+            color: #555;
+        }
+        h2 { 
+            text-align: center; color: #5c9ce6; font-weight: 700; text-shadow: 1px 1px 2px #dbe9f4; 
+            display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 25px;
+        }
+        
+        /* 專屬 SVG 小豆芽圖示樣式 */
+        .svg-icon-title { 
+            width: 38px; height: 38px; 
+            filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.1));
+        }
+
+        .box { 
+            background: white; padding: 20px; margin-top: 15px; 
+            border-radius: 20px; 
+            box-shadow: 0 8px 25px rgba(92, 156, 230, 0.15); 
+            border: 2px solid #dbe9f4;
+            transition: transform 0.3s ease;
+        }
+        .box:hover { transform: translateY(-2px); }
+        
+        button { 
+            padding: 10px 18px; margin-right: 5px; margin-bottom: 5px; 
+            cursor: pointer; color: white; border: none; 
+            border-radius: 25px; font-weight: bold; font-size: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        button:hover { transform: scale(1.05); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        
+        /* 粉藍風格按鈕配色 */
+        .btn-select { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); color: #4a6fa5;}
+        .btn-send { background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%); display: none; width: 100%; margin-top: 15px; color: #2b5c9e;}
+        .btn-download-all { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); display: none; width: 100%; margin-bottom: 15px; color: #fff;}
+        
+        #qrcode { margin-top: 15px; background: white; padding: 15px; display: inline-block; border-radius: 15px; border: 2px dashed #a1c4fd; }
+        #fileListPreview { margin-top: 10px; font-size: 14px; color: #777; max-height: 100px; overflow-y: auto; background: #fafafa; padding: 10px; border-radius: 10px; }
+        
+        /* 檔案接收區塊 */
+        #messages { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; }
+        .file-item { 
+            padding: 12px; background: #f7fbff; border-radius: 15px; 
+            border-top: 5px solid #a1c4fd; box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+        }
+        .file-name { font-size: 12px; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-bottom: 8px; font-weight: bold; color: #666;}
+        img.preview { width: 75px; height: 75px; object-fit: cover; border-radius: 10px; margin-bottom: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .file-icon { font-size: 45px; margin-bottom: 8px; }
+        .btn-dl-single { 
+            padding: 6px 12px; background: #89f7fe; color: #2b5c9e; text-decoration: none; 
+            border-radius: 15px; font-size: 13px; width: 100%; text-align: center; box-sizing: border-box; font-weight: bold;
+        }
+        .btn-dl-single:hover { background: #66a6ff; color: white; }
+
+        /* 進度條設計 */
+        .progress-container { width: 100%; background-color: #f0f0f0; border-radius: 15px; overflow: hidden; margin-top: 10px; display: none; height: 18px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);}
+        .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #89f7fe, #66a6ff); transition: width 0.1s linear; }
+        .progress-text { font-size: 13px; color: #888; text-align: center; margin-top: 5px; display: none; }
+    </style>
+</head>
+<body>
+
+    <!-- 隱藏的 SVG 豆芽符號定義 (完整保留泥土與原本顏色) -->
+    <svg width="0" height="0" style="position:absolute; display:none;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <g id="icon-sprout">
+                <!-- 底部咖啡色泥土圓圈 -->
+                <ellipse cx="12" cy="20" rx="7" ry="2.5" fill="#a1887f"/>
+                <!-- 咖啡色莖部 -->
+                <path d="M12 20 Q10 13 12 8" stroke="#795548" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- 左葉 -->
+                <path d="M11 12 C 4 12 2 4 2 4 C 7 1 13 5 11 12 Z" fill="#81c784" stroke="#2e7d32" stroke-width="1.5" stroke-linejoin="round"/>
+                <!-- 右葉 -->
+                <path d="M12 9 C 19 9 22 2 22 2 C 17 -1 12 3 12 9 Z" fill="#aed581" stroke="#558b2f" stroke-width="1.5" stroke-linejoin="round"/>
+            </g>
+        </defs>
+    </svg>
+
+    <h2>
+        <svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg>
+        P2P 檔案傳輸大師
+    </h2>
+    
+    <div class="box" style="text-align: center;">
+        <p id="status" style="font-weight: bold; color: #5c9ce6; font-size: 18px;">正在召喚網路精靈中...</p>
+    </div>
+
+    <div class="box" id="hostBox" style="display: none; text-align: center;">
+        <label>📱 <b>請用另一台裝置掃描 QR Code 連線：</b></label><br>
+        <div id="qrcode"></div>
+    </div>
+
+    <div class="box" id="transferBox" style="display: none;">
+        <label>💧 <b>1. 選擇要傳送的檔案 (可多選，大檔案也沒問題喔！)：</b></label><br><br>
+        
+        <input type="file" id="fileInput" multiple style="display: none;" onchange="updateFileList(this)">
+        <button class="btn-select" onclick="document.getElementById('fileInput').click()">📁 選擇檔案</button>
+        
+        <div id="fileListPreview"></div>
+        <button id="sendBtn" class="btn-send" onclick="sendSelectedFiles()">🚀 開始傳送</button>
+        
+        <!-- 傳送進度條 -->
+        <div id="sendProgressContainer" class="progress-container"><div id="sendProgressBar" class="progress-bar"></div></div>
+        <div id="sendProgressText" class="progress-text"></div>
+    </div>
+
+    <div class="box">
+        <label>📥 <b>2. 接收到的寶物：</b></label>
+        
+        <!-- 接收進度條 -->
+        <div id="recvProgressContainer" class="progress-container"><div id="recvProgressBar" class="progress-bar"></div></div>
+        <div id="recvProgressText" class="progress-text"></div><br>
+
+        <button id="downloadAllBtn" class="btn-download-all" onclick="downloadAllFiles()">🎁 一鍵下載全部</button>
+        <div id="messages"></div>
+    </div>
+
+    <script>
+        const peer = new Peer();
+        let connection = null;
+        let selectedFiles = []; 
+        let receivedFilesList = []; 
+        
+        const CHUNK_SIZE = 128 * 1024; 
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetPeerId = urlParams.get('peerId');
+
+        peer.on('open', (id) => {
+            if (targetPeerId) {
+                updateStatus('🔍 尋找目標裝置中...', '#f0ad4e');
+                connection = peer.connect(targetPeerId, { reliable: true });
+                setupConnection(connection);
+            } else {
+                updateStatus('⏳ 等待好夥伴掃描連線中...', '#4a90e2');
+                document.getElementById('hostBox').style.display = 'block';
+                const connectUrl = window.location.href.split('?')[0] + '?peerId=' + id;
+                new QRCode(document.getElementById("qrcode"), { text: connectUrl, width: 180, height: 180, colorDark: "#5c9ce6", colorLight: "#ffffff" });
+            }
+        });
+
+        peer.on('connection', (conn) => {
+            connection = conn;
+            setupConnection(connection);
+            document.getElementById('hostBox').style.display = 'none';
+        });
+
+        let receiveBuffer = [];
+        let incomingFileInfo = null;
+        let receivedBytes = 0;
+
+        function setupConnection(conn) {
+            conn.on('open', () => {
+                updateStatus('🎉 連線成功！可以互相丟檔案囉！', '#3b8a6a');
+                document.getElementById('transferBox').style.display = 'block';
+            });
+
+            conn.on('data', (data) => {
+                if (data.type === 'header') {
+                    incomingFileInfo = data;
+                    receiveBuffer = [];
+                    receivedBytes = 0;
+                    showProgress('recv', 0, incomingFileInfo.filename + ' (接收中)');
+                } 
+                else if (data.type === 'chunk') {
+                    receiveBuffer.push(data.data);
+                    receivedBytes += data.data.byteLength;
+                    const percent = Math.floor((receivedBytes / incomingFileInfo.size) * 100);
+                    showProgress('recv', percent, `接收中: ${incomingFileInfo.filename} (${percent}%)`);
+                } 
+                else if (data.type === 'eof') {
+                    const blob = new Blob(receiveBuffer, { type: incomingFileInfo.filetype });
+                    const url = URL.createObjectURL(blob);
+                    
+                    receivedFilesList.push({ url: url, filename: incomingFileInfo.filename });
+                    document.getElementById('downloadAllBtn').style.display = 'block';
+                    
+                    displayReceivedFile(url, incomingFileInfo.filename, incomingFileInfo.filetype);
+                    showProgress('recv', 100, '✅ 接收完成！');
+                    setTimeout(() => hideProgress('recv'), 3000);
+                }
+            });
+
+            conn.on('close', () => {
+                updateStatus('❌ 哎呀，連線斷開了，請重新整理網頁。', '#d9534f');
+                document.getElementById('transferBox').style.display = 'none';
+            });
+        }
+
+        function updateFileList(inputElement) {
+            selectedFiles = Array.from(inputElement.files);
+            const preview = document.getElementById('fileListPreview');
+            const sendBtn = document.getElementById('sendBtn');
+            
+            if (selectedFiles.length > 0) {
+                preview.innerHTML = `已準備好 <b>${selectedFiles.length}</b> 個寶物：<br>` + 
+                                    selectedFiles.map(f => `✨ ${f.name} (${(f.size/1024/1024).toFixed(2)} MB)`).join('<br>');
+                sendBtn.style.display = 'block';
+                sendBtn.innerText = `🚀 傳送這 ${selectedFiles.length} 個檔案`;
+            } else {
+                preview.innerHTML = '';
+                sendBtn.style.display = 'none';
+            }
+        }
+
+        async function sendSelectedFiles() {
+            if (!connection || !connection.open) return alert('尚未建立連線！');
+            if (selectedFiles.length === 0) return alert('請先選擇檔案');
+
+            const sendBtn = document.getElementById('sendBtn');
+            sendBtn.disabled = true;
+
+            for (let i = 0; i < selectedFiles.length; i++) {
+                const file = selectedFiles[i];
+                updateStatus(`🚀 正在用力傳送... (${i + 1}/${selectedFiles.length})`, '#4facfe');
+                
+                connection.send({ type: 'header', filename: file.name, filetype: file.type, size: file.size });
+                
+                let offset = 0;
+                while (offset < file.size) {
+                    if (connection.dataChannel && connection.dataChannel.bufferedAmount > 1024 * 1024 * 2) {
+                        await new Promise(r => setTimeout(r, 50));
+                        continue;
+                    }
+                    
+                    const chunk = file.slice(offset, offset + CHUNK_SIZE);
+                    const buffer = await chunk.arrayBuffer();
+                    connection.send({ type: 'chunk', data: buffer });
+                    
+                    offset += chunk.size;
+                    
+                    const percent = Math.floor((offset / file.size) * 100);
+                    showProgress('send', percent, `傳送中: ${file.name} (${percent}%)`);
+                }
+                
+                connection.send({ type: 'eof' });
+                await new Promise(resolve => setTimeout(resolve, 500)); 
+            }
+
+            updateStatus('🎉 所有寶物都順利送達囉！', '#3b8a6a');
+            sendBtn.disabled = false;
+            
+            document.getElementById('fileInput').value = '';
+            selectedFiles = [];
+            document.getElementById('fileListPreview').innerHTML = '';
+            sendBtn.style.display = 'none';
+            setTimeout(() => hideProgress('send'), 3000);
+        }
+
+        function showProgress(type, percent, text) {
+            document.getElementById(`${type}ProgressContainer`).style.display = 'block';
+            document.getElementById(`${type}ProgressText`).style.display = 'block';
+            document.getElementById(`${type}ProgressBar`).style.width = percent + '%';
+            document.getElementById(`${type}ProgressText`).innerText = text;
+        }
+        function hideProgress(type) {
+            document.getElementById(`${type}ProgressContainer`).style.display = 'none';
+            document.getElementById(`${type}ProgressText`).style.display = 'none';
+        }
+
+        function displayReceivedFile(url, filename, filetype) {
+            const msgDiv = document.getElementById('messages');
+            const fileItem = document.createElement('div');
+            fileItem.className = 'file-item';
+
+            const downloadBtn = `<a href="${url}" download="${filename}" class="btn-dl-single">📥 點我收下</a>`;
+            const nameLabel = `<div class="file-name" title="${filename}">${filename}</div>`;
+
+            if (filetype && filetype.startsWith('image/')) {
+                fileItem.innerHTML = `${nameLabel}<img class="preview" src="${url}">${downloadBtn}`;
+            } else {
+                fileItem.innerHTML = `${nameLabel}<div class="file-icon">📄</div>${downloadBtn}`;
+            }
+            
+            msgDiv.insertBefore(fileItem, msgDiv.firstChild);
+        }
+
+        async function downloadAllFiles() {
+            if (receivedFilesList.length === 0) return;
+            
+            for (let i = 0; i < receivedFilesList.length; i++) {
+                const file = receivedFilesList[i];
+                const a = document.createElement('a');
+                a.href = file.url;
+                a.download = file.filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                
+                await new Promise(resolve => setTimeout(resolve, 300));
+            }
+            alert('🎁 寶箱已開啟！全部下載中~\n(如果沒有反應，請檢查瀏覽器上方是否有阻擋「下載多個檔案」的權限喔)');
+        }
+
+        function updateStatus(msg, color) {
+            const el = document.getElementById('status');
+            el.innerText = msg;
+            el.style.color = color;
+        }
+    </script>
+</body>
+</html>
