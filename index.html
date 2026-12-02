@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🍃 P2P 檔案傳輸大師 V4.1</title>
+    <title>🍃 P2P 檔案傳輸大師 V4.2</title>
     <!-- 引入可愛的圓體字型 -->
 <script>/*
 MIT License — QRCode for JavaScript, Copyright (c) 2009 Kazuhiko Arase.
@@ -1263,7 +1263,7 @@ QRCode.createBytes = function(buffer, rsBlocks) {
 
 module.exports = QRCode;
 
-}},cache={};function require(k){if(!cache[k]){const m={exports:{}};cache[k]=m;modules[k](m,m.exports,require);}return cache[k].exports;}const Q=require('./index'),L=require('./QRErrorCorrectLevel');window.drawLocalQR=function(el,text){const qr=new Q(-1,L.M);qr.addData(text);qr.make();const n=qr.getModuleCount(),scale=Math.max(3,Math.floor(240/(n+8))),canvas=document.createElement('canvas');canvas.width=canvas.height=(n+8)*scale;canvas.style.maxWidth='100%';canvas.setAttribute('aria-label','連線 QR Code');const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#182d42';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);el.replaceChildren(canvas);};})();
+}},cache={};function require(k){if(!cache[k]){const m={exports:{}};cache[k]=m;modules[k](m,m.exports,require);}return cache[k].exports;}const Q=require('./index'),L=require('./QRErrorCorrectLevel');window.drawLocalQR=function(el,text){const qr=new Q(-1,L.M);qr.addData(text);qr.make();const n=qr.getModuleCount(),scale=Math.max(4,Math.floor(300/(n+8))),canvas=document.createElement('canvas');canvas.width=canvas.height=(n+8)*scale;canvas.style.maxWidth='100%';canvas.setAttribute('aria-label','連線 QR Code');const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#182d42';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))ctx.fillRect((x+4)*scale,(y+4)*scale,scale,scale);el.replaceChildren(canvas);};})();
 </script>
     <style>
         body { 
@@ -1350,7 +1350,7 @@ module.exports = QRCode;
         #routeLabel { color:#3b8a6a; font-size:14px; }
         button, input, textarea { max-width:100%; }
 
-        /* V4.1: 首頁只顯示核心操作；進階功能收進原生設定對話框 */
+        /* V4.2: 首頁只顯示核心操作；進階功能收進原生設定對話框 */
         * {box-sizing:border-box;}
         body {max-width:600px;padding:20px 16px 32px;color:#40566b;}
         .topbar {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 0 18px;}
@@ -1363,7 +1363,10 @@ module.exports = QRCode;
         .connection-card {text-align:center;padding:24px 16px;}
         #status {margin:0;font-weight:700;color:#4a90e2;font-size:17px;overflow-wrap:anywhere;}
         #qrcode {margin:18px auto 8px;padding:12px;max-width:100%;border:1px solid #dbe9f4;line-height:0;}
-        #qrcode canvas {display:block;height:auto;}
+        #qrcode canvas {width:240px;}
+        #qrcode canvas, #backupQR canvas {display:block;height:auto;margin:auto;max-width:100%;image-rendering:pixelated;}
+        #backupQR {padding:8px;background:white;}
+        [hidden] {display:none !important;}
         .qr-instruction {font-size:14px;color:#526b81;margin:4px 0 0;}
         #connectionHint {margin:12px 0 0;}
         #manualContinue {margin:12px auto 0;}
@@ -1407,7 +1410,7 @@ module.exports = QRCode;
     </svg>
 
     <header class="topbar">
-      <h2><svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg><span>P2P 檔案傳輸大師 <small>V4.1</small></span></h2>
+      <h2><svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg><span>P2P 檔案傳輸大師 <small>V4.2</small></span></h2>
       <button id="settingsBtn" class="gear" aria-label="設定" title="設定" aria-haspopup="dialog" aria-controls="settingsDialog" onclick="openSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z"/><path d="M10 2h4l.6 2.8 2 .9 2.5-1.5 2.8 2.8-1.5 2.5.9 2 2.7.5v4l-2.7.5-.9 2 1.5 2.5-2.8 2.8-2.5-1.5-2 .9L14 26h-4l-.6-2.8-2-.9-2.5 1.5-2.8-2.8 1.5-2.5-.9-2L0 16v-4l2.7-.5.9-2L2.1 7l2.8-2.8 2.5 1.5 2-.9L10 2Z" transform="translate(2 0) scale(.8333)"/></svg></button>
     </header>
     <main>
@@ -1447,20 +1450,29 @@ module.exports = QRCode;
         </details>
         </section>
     <div class="settings-section" id="manualNative" style="display:none">
-      <b>🔗 免信令伺服器備援</b>
-      <p class="offline-note">兩台裝置都開啟本頁並切換至備援。透過可信任的通訊管道交換完整代碼，不需 PeerJS 或登入；代碼含連線位址，請勿公開。保持網頁開啟。</p>
-      <label><input type="checkbox" id="manualStun"> 跨網路時嘗試免費 STUN（同一區網可先不勾選）</label>
-      <div class="step-title">1. 裝置 A 建立邀請</div>
-      <button id="offerBtn" class="btn-select" onclick="createManualOffer()">產生邀請代碼</button>
-      <div class="step-title">2. 裝置 B 貼上 A 的代碼，產生回覆</div>
-      <textarea id="manualIn" class="exchange-text" placeholder="貼上對方的完整邀請或回覆代碼" autocapitalize="none" spellcheck="false"></textarea>
-      <button id="acceptBtn" class="btn-select" onclick="acceptManualOffer()">接收邀請並產生回覆</button>
-      <div class="step-title">3. 裝置 A 貼上 B 的回覆，再完成連線</div>
-      <button id="answerBtn" class="btn-select" onclick="applyManualAnswer()">套用回覆並連線</button>
-      <div class="step-title">本機產生的代碼（複製給另一台裝置）</div>
-      <textarea id="manualOut" class="exchange-text" readonly placeholder="產生後顯示於此"></textarea>
-      <button class="btn-select" onclick="copyManual()">複製完整代碼</button>
-      <button class="btn-select" onclick="resetManual()">重設備援連線</button>
+      <b>備援 QR 連線</b>
+      <p class="offline-note">兩台裝置都切換至備援。任一台先顯示邀請 QR，另一台掃描後顯示回覆 QR，再由第一台掃描回覆。不需打字。</p>
+      <button id="offerBtn" class="btn-select" onclick="createManualOffer()">顯示邀請 QR</button>
+      <button id="scanBtn" class="btn-select" onclick="startQRScan()">掃描對方 QR</button>
+      <div id="qrScanPanel" hidden>
+        <video id="qrVideo" autoplay playsinline muted style="width:100%;max-height:260px;background:#182d42;border-radius:12px"></video>
+        <button class="btn-select" onclick="stopQRScan()">關閉相機</button>
+      </div>
+      <div id="backupQRPanel" hidden style="text-align:center;margin:12px 0">
+        <div id="backupQRTitle" class="step-title"></div><div id="backupQR"></div>
+        <div id="qrPages" hidden><button class="btn-select" onclick="changeQR(-1)">上一張</button><span id="qrPage"></span> <button class="btn-select" onclick="changeQR(1)">下一張</button></div>
+      </div>
+      <details><summary>其他方式（相機不可用時）</summary>
+        <button class="btn-select" onclick="document.getElementById('qrPhoto').click()">讀取 QR 圖片</button>
+        <input type="file" id="qrPhoto" accept="image/*" hidden onchange="scanQRPhoto(this)">
+        <label><input type="checkbox" id="manualStun"> 跨網路時嘗試免費 STUN</label>
+        <textarea id="manualIn" class="exchange-text" placeholder="只需貼上，不需手打" autocapitalize="none" spellcheck="false"></textarea>
+        <button id="acceptBtn" class="btn-select" onclick="acceptManualOffer()">套用邀請</button>
+        <button id="answerBtn" class="btn-select" onclick="applyManualAnswer()">套用回覆</button>
+        <textarea id="manualOut" class="exchange-text" readonly placeholder="進階交換代碼"></textarea>
+        <button class="btn-select" onclick="copyManual()">複製代碼</button>
+      </details>
+      <button class="btn-select" onclick="resetManual()">重新開始備援</button>
       <div id="manualStatus" class="detail" aria-live="polite"></div>
     </div>
         <section class="settings-section">
@@ -1522,7 +1534,7 @@ module.exports = QRCode;
     function networkState(t){$('networkState').textContent=t;netLog(t);}
     async function copyText(t){try{await navigator.clipboard.writeText(t);}catch(e){prompt('請複製',t);}}
     function copyCode(){if(myId)copyText(myId);}
-    function copyDiagnostics(){copyText('V4.1 · '+navigator.userAgent+'\n'+(isSecureContext?'HTTPS 安全環境':'非安全環境')+'\n'+logLines.join('\n'));}
+    function copyDiagnostics(){copyText('V4.2 · '+navigator.userAgent+'\n'+(isSecureContext?'HTTPS 安全環境':'非安全環境')+'\n'+logLines.join('\n'));}
     function manualConnect(){if(mode!=='cloud'||sending||connection)return;let id=$('manualPeer').value.trim();try{id=new URL(id).searchParams.get('peerId')||'';}catch(e){}if(!id||id===myId||!/^[A-Za-z0-9_-]+$/.test(id)){diagnostic('請輸入有效的對方代碼（不可為本機代碼）。');return;}targetPeerId=id;connectToTarget();}
     function resetToHost(){if(mode!=='cloud'||sending)return;targetPeerId=null;if(connection)failConnection(connection,'已結束連線');if(peer?.open){showHost();updateStatus('等待另一台裝置連線');}else reconnect();}
     function monitorConnection(c){const pc=c.peerConnection;if(!pc){netLog('等待 WebRTC 協商物件');return;}const counts={host:0,srflx:0,relay:0,prflx:0};
@@ -1537,8 +1549,8 @@ module.exports = QRCode;
     const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1)+' KB' : (n/1048576).toFixed(2)+' MB';
     const msg = e => e && e.message ? e.message : String(e);
     function openSettings(){const d=$('settingsDialog');if(!d.open){d.showModal();document.body.classList.add('settings-open');$('closeSettingsBtn').focus();}}
-    function closeSettings(){const d=$('settingsDialog');if(d.open)d.close();}
-    $('settingsDialog').addEventListener('close',()=>{document.body.classList.remove('settings-open');$('settingsBtn').focus();});
+    function closeSettings(){stopQRScan();const d=$('settingsDialog');if(d.open)d.close();}
+    $('settingsDialog').addEventListener('close',()=>{stopQRScan();document.body.classList.remove('settings-open');$('settingsBtn').focus();});
     function resetHostFromSettings(){if(sending||incoming){diagnostic('請先完成目前的傳輸。');return;}if(connection&&ready&&!confirm('結束目前連線並重新顯示 QR Code？'))return;resetToHost();}
     function updateHome(){
         $('receiveBox').hidden=!ready&&!receivedFilesList.length;
@@ -1583,6 +1595,7 @@ module.exports = QRCode;
     function resetIncoming(){clearTimeout(incomingTimer);incomingTimer=null;incoming=null;}
     function failConnection(c,reason){
         if(connection!==c)return;
+        if(mode==='manual')clearBackupQR();
         $('routeLabel').textContent='';$('transferBox').style.display='none';netLog(reason+' | ICE: '+(c.peerConnection?.iceConnectionState||'未知')+' | 通道: '+(c.dataChannel?.readyState||'未開啟'));connection=null;ready=false;clearTimeout(connectTimer);rejectPending(reason);resetIncoming();$('manualConnect').disabled=false;
         updateStatus(reason,'#d9534f');diagnostic('已保留成功接收的檔案及尚未確認的傳送清單。若仍無法連線，可展開連線診斷。');
         $('reconnectBtn').style.display='inline-block';if(mode==='manual'){$('manualNative').style.display='block';$('manualStatus').textContent=reason+'；可重設備援後再試。';}showHost();renderSelection();
@@ -1598,7 +1611,7 @@ module.exports = QRCode;
         c.on('error',e=>failConnection(c,'傳輸錯誤：'+msg(e)));
         c.on('close',()=>failConnection(c,'連線已中斷，請重新連線。'));
     }
-    function markReady(){if(ready)return;ready=true;clearTimeout(connectTimer);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic(mode==='manual'?'備援連線成功，不依賴公共信令服務。':'一般連線成功。');$('manualNative').style.display='none';netLog('版本握手完成');routeInfo(connection);renderSelection();closeSettings();}
+    function markReady(){if(ready)return;clearBackupQR();ready=true;clearTimeout(connectTimer);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic(mode==='manual'?'備援連線成功，不依賴公共信令服務。':'一般連線成功。');$('manualNative').style.display='none';netLog('版本握手完成');routeInfo(connection);renderSelection();closeSettings();}
     function armIncoming(c){clearTimeout(incomingTimer);incomingTimer=setTimeout(()=>failConnection(c,'接收檔案逾時：'+(incoming?.filename||'')),TIMEOUT);}
     function handleData(c,d){
         if(!d||typeof d!=='object')throw new Error('無效訊息');
@@ -1741,10 +1754,10 @@ module.exports = QRCode;
         pc.addEventListener('connectionstatechange',()=>{if(!closed&&pc.connectionState==='failed')emit('error',Error('ICE 路徑連線失敗；區網可能隔離或需要 TURN。'));});return adapter;
     }
     function setManualStatus(t){$('manualStatus').textContent=t;netLog('備援：'+t);}
-    function manualButtons(){const role=manualSession?.role;$('offerBtn').disabled=manualBusy||!!manualSession||ready;$('acceptBtn').disabled=manualBusy||!!manualSession||ready;$('answerBtn').disabled=manualBusy||role!=='offer'||!!manualSession?.applied||ready;$('manualStun').disabled=manualBusy||!!manualSession;}
+    function manualButtons(){const role=manualSession?.role;$('offerBtn').disabled=manualBusy||!!manualSession||ready;$('acceptBtn').disabled=manualBusy||!!manualSession||ready;$('answerBtn').disabled=manualBusy||role!=='offer'||!!manualSession?.applied||ready;$('manualStun').disabled=manualBusy||!!manualSession;$('scanBtn').disabled=manualBusy||ready||role==='answer'||!!manualSession?.applied;}
     function stopCloud(){clearTimeout(signalTimer);clearTimeout(retryTimer);retryTimer=null;retryCount=0;const old=peer;peer=null;if(old&&!old.destroyed)old.destroy();}
-    function enterManual(){if(sending||incoming){diagnostic('請先完成目前的傳輸。');return;}if(mode==='manual'){if(!ready)$('manualNative').style.display='block';return;}if(connection&&ready&&!confirm('切換模式會結束目前連線，確定嗎？'))return;mode='manual';modeEpoch++;targetPeerId=null;const c=connection;if(c)failConnection(c,'已切換至備援模式');stopCloud();myId='manual-'+Math.random().toString(36).slice(2);$('modeLabel').textContent='免信令伺服器備援';$('hostBox').style.display='none';$('manualBox').style.display='none';$('fallbackBtn').style.display='none';$('cloudBtn').style.display='inline-block';$('manualNative').style.display='block';$('reconnectBtn').style.display='none';updateStatus('備援模式：請交換邀請與回覆代碼');diagnostic('此模式不使用 PeerJS；同一區網仍需允許裝置互通。');resetManual();}
-    function resetManual(){if(mode!=='manual'||sending||incoming)return;const c=connection;manualSession=null;manualBusy=false;if(c)failConnection(c,'已重設備援連線');$('manualIn').value='';$('manualOut').value='';$('manualNative').style.display='block';$('reconnectBtn').style.display='none';$('routeLabel').textContent='';updateStatus('備援模式：等待交換代碼');setManualStatus('請選擇裝置 A 或裝置 B 的操作。');manualButtons();}
+    function enterManual(){if(sending||incoming){diagnostic('請先完成目前的傳輸。');return;}if(mode==='manual'){if(!ready)$('manualNative').style.display='block';return;}if(connection&&ready&&!confirm('切換模式會結束目前連線，確定嗎？'))return;mode='manual';modeEpoch++;targetPeerId=null;const c=connection;if(c)failConnection(c,'已切換至備援模式');stopCloud();myId='manual-'+Math.random().toString(36).slice(2);$('modeLabel').textContent='免信令伺服器備援';$('hostBox').style.display='none';$('manualBox').style.display='none';$('fallbackBtn').style.display='none';$('cloudBtn').style.display='inline-block';$('manualNative').style.display='block';$('reconnectBtn').style.display='none';updateStatus('備援模式：掃描 QR 連線');diagnostic('此模式不使用 PeerJS；同一區網仍需允許裝置互通。');resetManual();}
+    function resetManual(){if(mode!=='manual'||sending||incoming)return;clearBackupQR();const c=connection;manualSession=null;manualBusy=false;if(c)failConnection(c,'已重設備援連線');$('manualIn').value='';$('manualOut').value='';$('manualNative').style.display='block';$('reconnectBtn').style.display='none';$('routeLabel').textContent='';updateStatus('備援模式：掃描 QR 連線');setManualStatus('任一台顯示邀請 QR，另一台點掃描。');manualButtons();}
     function exitManual(){if(mode!=='manual'||sending||incoming)return;if(ready&&!confirm('返回一般模式會中斷目前連線，確定嗎？'))return;resetManual();mode='cloud';modeEpoch++;targetPeerId=null;myId='';$('manualNative').style.display='none';$('cloudBtn').style.display='none';$('fallbackBtn').style.display='inline-block';$('manualBox').style.display='block';$('modeLabel').textContent='一般連線 · 免費直連';$('manualOut').value='';$('manualIn').value='';const u=new URL(location.href);u.searchParams.delete('peerId');try{history.replaceState(null,'',u.href);}catch(e){}initPeer();}
     function token(obj){return 'P2PV4.'+btoa(JSON.stringify(obj));}
     function candidateNote(pc,complete){if(!/^a=candidate:/m.test(pc.localDescription?.sdp||''))return ' 警告：未取得任何本機候選路徑，可能無法連線；請檢查瀏覽器網路限制或改勾免費 STUN 後重設。';return complete?'':' 候選收集逾時，已使用目前候選。';}
@@ -1753,10 +1766,30 @@ module.exports = QRCode;
     function gather(pc){return new Promise((resolve,reject)=>{let timer;const cleanup=()=>{clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);pc.removeEventListener('signalingstatechange',check);};const check=()=>{if(pc.signalingState==='closed'){cleanup();reject(Error('連線已取消'));}else if(pc.iceGatheringState==='complete'){cleanup();resolve(true);}};timer=setTimeout(()=>{cleanup();resolve(false);},12000);pc.addEventListener('icegatheringstatechange',check);pc.addEventListener('signalingstatechange',check);check();});}
     function newManual(role,sid){const pc=new RTCPeerConnection({iceServers:$('manualStun').checked?STUN_SERVERS:[],iceTransportPolicy:'all'}),c=nativeAdapter(pc),s={role,sid,pc,c,applied:false};manualSession=s;setupConnection(c,true);if(role==='offer')c.attach(pc.createDataChannel('p2p-v4',{ordered:true}));else pc.ondatachannel=e=>c.attach(e.channel);return s;}
     function manualError(s,e){if(s&&manualSession===s){if(connection===s.c)failConnection(s.c,msg(e));manualSession=null;}if(mode==='manual'&&(!manualSession||manualSession===s)){manualBusy=false;setManualStatus('無法完成：'+msg(e)+'。請重設後再試。');manualButtons();}}
-    async function createManualOffer(){if(mode!=='manual'||manualBusy||manualSession||ready)return;let s;manualBusy=true;manualButtons();try{s=newManual('offer',crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16)).join('-'));manualButtons();setManualStatus('正在收集本機候選路徑…');await s.pc.setLocalDescription(await s.pc.createOffer());const complete=await gather(s.pc);activeManual(s);$('manualOut').value=token({type:'offer',sid:s.sid,sdp:s.pc.localDescription.sdp});setManualStatus('邀請已產生，請複製給裝置 B。'+candidateNote(s.pc,complete));}catch(e){manualError(s,e);}finally{if(manualSession===s||!manualSession){manualBusy=false;manualButtons();}}}
-    async function acceptManualOffer(){if(mode!=='manual'||manualBusy||manualSession||ready)return;let x;try{x=parseToken($('manualIn').value,'offer');}catch(e){setManualStatus(msg(e));return;}let s;manualBusy=true;manualButtons();try{s=newManual('answer',x.sid);manualButtons();setManualStatus('正在產生回覆…');await s.pc.setRemoteDescription({type:'offer',sdp:x.sdp});await s.pc.setLocalDescription(await s.pc.createAnswer());const complete=await gather(s.pc);activeManual(s);$('manualOut').value=token({type:'answer',sid:x.sid,sdp:s.pc.localDescription.sdp});setManualStatus('回覆已產生，請複製給裝置 A，再由 A 套用。'+candidateNote(s.pc,complete));if(!ready&&s.c.dataChannel?.readyState!=='open'){clearTimeout(connectTimer);connectTimer=setTimeout(()=>failConnection(s.c,'等待對方套用回覆逾時（5 分鐘）'),300000);}}catch(e){manualError(s,e);}finally{if(manualSession===s||!manualSession){manualBusy=false;manualButtons();}}}
-    async function applyManualAnswer(){const s=manualSession;if(mode!=='manual'||manualBusy||!s||s.role!=='offer'||s.applied||ready)return;let x;try{x=parseToken($('manualIn').value,'answer');if(x.sid!==s.sid)throw Error('回覆不屬於本次邀請');}catch(e){setManualStatus(msg(e));return;}manualBusy=true;manualButtons();try{await s.pc.setRemoteDescription({type:'answer',sdp:x.sdp});activeManual(s);s.applied=true;setManualStatus('已套用回覆，等待資料通道開啟…');if(!ready&&s.c.dataChannel?.readyState!=='open'){clearTimeout(connectTimer);connectTimer=setTimeout(()=>failConnection(s.c,'備援直連失敗（60 秒），可能需要可用 TURN 或區網允許裝置互通'),CONNECT_TIMEOUT);}}catch(e){manualError(s,e);}finally{if(manualSession===s||!manualSession){manualBusy=false;manualButtons();}}}
+    async function createManualOffer(){if(mode!=='manual'||manualBusy||manualSession||ready)return;let s;stopQRScan();manualBusy=true;manualButtons();try{s=newManual('offer',crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16)).join('-'));manualButtons();setManualStatus('正在收集本機候選路徑…');await s.pc.setLocalDescription(await s.pc.createOffer());const complete=await gather(s.pc);activeManual(s);$('manualOut').value=token({type:'offer',sid:s.sid,sdp:s.pc.localDescription.sdp});await showBackupQR(s,'offer');activeManual(s);setManualStatus('請另一台裝置掃描邀請 QR。'+candidateNote(s.pc,complete));}catch(e){manualError(s,e);}finally{if(manualSession===s||!manualSession){manualBusy=false;manualButtons();}}}
+    async function acceptManualOffer(){if(mode!=='manual'||manualBusy||manualSession||ready)return;let x;try{x=parseToken($('manualIn').value,'offer');}catch(e){setManualStatus(msg(e));return;}let s;manualBusy=true;manualButtons();try{s=newManual('answer',x.sid);manualButtons();setManualStatus('正在產生回覆…');await s.pc.setRemoteDescription({type:'offer',sdp:x.sdp});await s.pc.setLocalDescription(await s.pc.createAnswer());const complete=await gather(s.pc);activeManual(s);$('manualOut').value=token({type:'answer',sid:x.sid,sdp:s.pc.localDescription.sdp});await showBackupQR(s,'answer');activeManual(s);setManualStatus('請第一台裝置掃描回覆 QR。'+candidateNote(s.pc,complete));if(!ready&&s.c.dataChannel?.readyState!=='open'){clearTimeout(connectTimer);connectTimer=setTimeout(()=>failConnection(s.c,'等待對方套用回覆逾時（5 分鐘）'),300000);}}catch(e){manualError(s,e);}finally{if(manualSession===s||!manualSession){manualBusy=false;manualButtons();}}}
+    async function applyManualAnswer(){const s=manualSession;if(mode!=='manual'||manualBusy||!s||s.role!=='offer'||s.applied||ready)return;let x;try{x=parseToken($('manualIn').value,'answer');if(x.sid!==s.sid)throw Error('回覆不屬於本次邀請');}catch(e){setManualStatus(msg(e));return;}manualBusy=true;manualButtons();try{await s.pc.setRemoteDescription({type:'answer',sdp:x.sdp});activeManual(s);s.applied=true;$('backupQRPanel').hidden=true;setManualStatus('已套用回覆，等待資料通道開啟…');if(!ready&&s.c.dataChannel?.readyState!=='open'){clearTimeout(connectTimer);connectTimer=setTimeout(()=>failConnection(s.c,'備援直連失敗（60 秒），可能需要可用 TURN 或區網允許裝置互通'),CONNECT_TIMEOUT);}}catch(e){manualError(s,e);}finally{if(manualSession===s||!manualSession){manualBusy=false;manualButtons();}}}
     async function copyManual(){const el=$('manualOut');if(!el.value)return;try{await navigator.clipboard.writeText(el.value);setManualStatus('已複製完整代碼。');}catch(e){el.focus();el.select();setManualStatus('請使用系統複製功能將完整代碼複製給對方。');}}
+
+
+    // QR exchange: compress SDP when supported; bounded numbered QR pages when necessary.
+    let qrParts=[],qrIndex=0,qrIncoming=null,scanEpoch=0,scanStream=null,decoderPromise=null;
+    function clearBackupQR(){stopQRScan();qrParts=[];qrIndex=0;qrIncoming=null;$('backupQRPanel').hidden=true;$('backupQR').textContent='';}
+    function bytes64(a){let out='';for(let i=0;i<a.length;i+=8192)out+=String.fromCharCode(...a.subarray(i,i+8192));return btoa(out).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
+    function un64(s){if(!/^[A-Za-z0-9_-]+$/.test(s))throw Error('QR 格式錯誤');return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));}
+    async function packQR(t){if(typeof CompressionStream==='function'&&typeof DecompressionStream==='function'){try{const b=await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();return 'G'+bytes64(new Uint8Array(b));}catch(e){}}return 'R'+t;}
+    async function unpackQR(t){if(t[0]==='R')return t.slice(1);if(t[0]!=='G'||typeof DecompressionStream!=='function')throw Error('此瀏覽器不支援壓縮 QR，請更新瀏覽器或使用複製代碼');const r=new Blob([un64(t.slice(1))]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();let total=0,parts=[];try{for(;;){const {done,value}=await r.read();if(done)break;total+=value.length;if(total>200000)throw Error('QR 內容過大');parts.push(value);}}finally{await r.cancel().catch(()=>{});}return new TextDecoder().decode(await new Blob(parts).arrayBuffer());}
+    async function showBackupQR(s,kind){const packed=await packQR($('manualOut').value);activeManual(s);if(ready)return;const size=850,n=Math.ceil(packed.length/size);if(n>24)throw Error('QR 資料過長，請使用複製方式');qrParts=Array.from({length:n},(_,i)=>`P2PQR42|${s.sid}|${kind}|${i+1}|${n}|${packed.slice(i*size,(i+1)*size)}`);qrIndex=0;$('backupQRTitle').textContent=kind==='offer'?'邀請 QR · 請對方掃描':'回覆 QR · 請第一台掃描';$('backupQRPanel').hidden=false;renderBackupQR();}
+    function renderBackupQR(){if(!qrParts.length)return;drawLocalQR($('backupQR'),qrParts[qrIndex]);$('qrPages').hidden=qrParts.length===1;$('qrPage').textContent=`${qrIndex+1} / ${qrParts.length}`;}
+    function changeQR(step){qrIndex=Math.max(0,Math.min(qrParts.length-1,qrIndex+step));renderBackupQR();}
+    function stopQRScan(){scanEpoch++;if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null;}const v=$('qrVideo');if(v)v.srcObject=null;const p=$('qrScanPanel');if(p)p.hidden=true;}
+    function loadDecoder(url){return new Promise((res,rej)=>{const el=document.createElement('script');let done=false;const end=ok=>{if(done)return;done=true;clearTimeout(timer);if(ok)res();else{el.remove();rej(Error('掃描元件載入失敗'));}};const timer=setTimeout(()=>end(false),5000);el.src=url;el.onload=()=>end(typeof window.jsQR==='function');el.onerror=()=>end(false);document.head.appendChild(el);});}
+    async function getDecoder(){if(!decoderPromise)decoderPromise=(async()=>{try{if(typeof BarcodeDetector==='function'&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code')){const d=new BarcodeDetector({formats:['qr_code']});return async c=>(await d.detect(c))[0]?.rawValue;}}catch(e){}if(typeof window.jsQR!=='function'){for(const url of ['./jsQR.js','https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js','https://unpkg.com/jsqr@1.4.0/dist/jsQR.js']){try{await loadDecoder(url);break;}catch(e){}}}if(typeof window.jsQR!=='function')throw Error('掃描元件無法載入，可將 jsQR.js 放在網頁同一目錄');return async c=>{const im=c.getContext('2d').getImageData(0,0,c.width,c.height);return window.jsQR(im.data,im.width,im.height,{inversionAttempts:'dontInvert'})?.data;};})().catch(e=>{decoderPromise=null;throw e;});return decoderPromise;}
+    async function acceptQR(raw){if(!raw||mode!=='manual'||manualBusy||ready)return false;const m=/^P2PQR42\|([a-z0-9-]{1,100})\|(offer|answer)\|(\d{1,2})\|(\d{1,2})\|([\s\S]+)$/i.exec(raw);if(!m)return false;const [,sid,kind,iText,nText,part]=m,i=Number(iText),n=Number(nText);if(n<1||n>24||i<1||i>n||part.length>850)return false;const s=manualSession;if((s&& (s.role!=='offer'||kind!=='answer'||s.sid!==sid||s.applied))||(!s&&kind!=='offer')){setManualStatus('掃到的不是本次需要的 QR，請掃對方的邀請或回覆。');return false;}if(!qrIncoming||qrIncoming.sid!==sid||qrIncoming.kind!==kind||qrIncoming.n!==n)qrIncoming={sid,kind,n,parts:new Map()};qrIncoming.parts.set(i,part);if(qrIncoming.parts.size<n){setManualStatus(`已掃描 ${qrIncoming.parts.size}/${n} 張，請對方顯示下一張 QR。`);return false;}const assembled=Array.from({length:n},(_,j)=>qrIncoming.parts.get(j+1)).join('');qrIncoming=null;stopQRScan();try{const t=await unpackQR(assembled);if(mode!=='manual'||manualSession!==s||ready)return true;const tokenObj=parseToken(t,kind);if(tokenObj.sid!==sid)throw Error('QR 連線資訊不一致');$('manualIn').value=t;if(kind==='offer')await acceptManualOffer();else await applyManualAnswer();}catch(e){setManualStatus('QR 無法套用：'+msg(e));}return true;}
+    function scanCanvas(source,w,h){const c=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(w,h));c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));c.getContext('2d',{willReadFrequently:true}).drawImage(source,0,0,c.width,c.height);return c;}
+    async function startQRScan(){if(mode!=='manual'||manualBusy||ready)return;stopQRScan();const epoch=scanEpoch;let stream;try{if(!navigator.mediaDevices?.getUserMedia)throw Error('相機不可用，請使用 HTTPS 或讀取 QR 圖片');setManualStatus('正在開啟相機…');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});if(epoch!==scanEpoch||mode!=='manual'){stream.getTracks().forEach(t=>t.stop());return;}scanStream=stream;const v=$('qrVideo');$('qrScanPanel').hidden=false;v.srcObject=stream;await v.play();const decode=await getDecoder();if(epoch!==scanEpoch)return;setManualStatus('將相機對準對方的 QR Code。');while(epoch===scanEpoch&&mode==='manual'&&!ready){if(v.videoWidth){try{const raw=await decode(scanCanvas(v,v.videoWidth,v.videoHeight));if(epoch!==scanEpoch)return;if(await acceptQR(raw))return;}catch(e){}}await delay(220);}}catch(e){if(epoch===scanEpoch){stopQRScan();setManualStatus('無法掃描：'+msg(e)+'。可在其他方式中讀取 QR 圖片。');}else if(stream)stream.getTracks().forEach(t=>t.stop());}}
+    async function scanQRPhoto(el){const f=el.files?.[0];el.value='';if(!f||mode!=='manual')return;stopQRScan();const epoch=scanEpoch,u=URL.createObjectURL(f);try{const im=new Image();im.src=u;await im.decode();const d=await getDecoder();if(epoch!==scanEpoch||mode!=='manual')return;const raw=await d(scanCanvas(im,im.naturalWidth,im.naturalHeight));if(!raw)throw Error('找不到 QR Code');if(!await acceptQR(raw)&&!qrIncoming)throw Error('不是備援 QR');}catch(e){if(epoch===scanEpoch)setManualStatus('圖片掃描失敗：'+msg(e));}finally{URL.revokeObjectURL(u);}}
+    window.addEventListener('pagehide',stopQRScan);
 
     updateHome();
     initPeer();
