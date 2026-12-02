@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🍃 P2P 檔案傳輸大師 V3</title>
+    <title>🍃 P2P 檔案傳輸大師 V3.1</title>
     <!-- 引入可愛的圓體字型 -->
     <link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -107,30 +107,25 @@
 
     <h2>
         <svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg>
-        P2P 檔案傳輸大師 V3
+        P2P 檔案傳輸大師 V3.1
     </h2>
     
     <div class="box" style="text-align: center;">
         <p id="status" style="font-weight: bold; color: #5c9ce6; font-size: 18px;">正在召喚網路精靈中...</p>
         <button id="reconnectBtn" class="btn-select" style="display:none" onclick="reconnect()">重新連線</button>
         <div id="diagnostics" class="detail" aria-live="polite"></div>
-        <details id="networkDetails"><summary>🔧 連線診斷與進階設定</summary>
+        <details id="networkDetails"><summary>🔧 連線診斷（選用）</summary>
           <div id="networkState" class="detail"></div>
           <pre id="connectionLog"></pre>
           <button class="btn-select" onclick="copyDiagnostics()">複製診斷紀錄</button>
-          <p class="detail">預設保留 PeerJS 內建 ICE 服務並增加備用 STUN。若無法直連，可填寫自己的 TURN 服務（兩端皆設定）。不提供未經驗證的公用 TURN 帳密。</p>
-          <input class="connect-input" id="turnUrl" placeholder="turn:伺服器:3478 或 turns:伺服器:443" autocomplete="off">
-          <input class="connect-input" id="turnUser" placeholder="TURN 帳號" autocomplete="off">
-          <input class="connect-input" id="turnPass" type="password" placeholder="TURN 密碼" autocomplete="off">
-          <label class="detail"><input id="relayOnly" type="checkbox"> 僅使用中繼（須有有效 TURN）</label><br>
-          <button class="btn-select" onclick="applyNetwork()">套用並重建連線</button>
+          <p class="detail">使用與 V1 相同的 PeerJS 原生連線設定，不必填寫任何伺服器或帳密。</p>
         </details>
-        <div id="manualBox"><div class="detail">本機連線代碼：<b id="myCode">建立中…</b></div>
+        <details id="manualBox"><summary>手動連線（選用）</summary><div class="detail">本機連線代碼：<b id="myCode">建立中…</b></div>
           <button class="btn-select" onclick="copyCode()">複製本機代碼</button>
           <input id="manualPeer" class="connect-input" placeholder="貼上對方連線代碼或 QR 網址" autocomplete="off" autocapitalize="none" spellcheck="false">
           <button id="manualConnect" class="btn-select" onclick="manualConnect()">手動連線</button>
           <button class="btn-select" onclick="resetToHost()">切回等待連線</button>
-        </div>
+        </details>
     </div>
 
     <div class="box" id="hostBox" style="display: none; text-align: center;">
@@ -182,16 +177,15 @@
     let peer, connection = null, myId = '', connectUrl = '', selectedFiles = [], receivedFilesList = [];
     let sending = false, cancelled = false, incoming = null, incomingTimer = null, pending = null;
     let sequence = 0, ready = false, downloading = false, connectTimer = null;
-    let signalTimer=null, netConfig={}, logLines=[], zipUrls=[], zipGeneration=0, statsTimer=null;
+    let signalTimer=null, logLines=[], zipUrls=[], zipGeneration=0;
     const CONNECT_TIMEOUT=60000;
     function netLog(t){logLines.push(new Date().toLocaleTimeString()+' '+t);if(logLines.length>100)logLines.shift();$('connectionLog').textContent=logLines.join('\n');}
     function networkState(t){$('networkState').textContent=t;netLog(t);}
     async function copyText(t){try{await navigator.clipboard.writeText(t);}catch(e){prompt('請複製',t);}}
     function copyCode(){if(myId)copyText(myId);}
-    function copyDiagnostics(){copyText('V3 · '+navigator.userAgent+'\n'+(isSecureContext?'HTTPS 安全環境':'非安全環境')+'\n'+logLines.join('\n'));}
+    function copyDiagnostics(){copyText('V3.1 · '+navigator.userAgent+'\n'+(isSecureContext?'HTTPS 安全環境':'非安全環境')+'\n'+logLines.join('\n'));}
     function manualConnect(){if(sending||connection)return;let id=$('manualPeer').value.trim();try{id=new URL(id).searchParams.get('peerId')||'';}catch(e){}if(!id||id===myId||!/^[A-Za-z0-9_-]+$/.test(id)){diagnostic('請輸入有效的對方代碼（不可為本機代碼）。');return;}targetPeerId=id;connectToTarget();}
     function resetToHost(){if(sending)return;targetPeerId=null;if(connection)failConnection(connection,'已結束連線');if(peer?.open){showHost();updateStatus('等待另一台裝置連線');}else reconnect();}
-    function applyNetwork(){if(sending||incoming){diagnostic('請等待傳輸完成再套用。');return;}const url=$('turnUrl').value.trim(),username=$('turnUser').value.trim(),credential=$('turnPass').value,relay=$('relayOnly').checked;if(url&&!/^turns?:[^\s]+$/i.test(url)){diagnostic('TURN 網址須以 turn: 或 turns: 開頭。');return;}if(relay&&(!url||!username||!credential)){diagnostic('僅中繼模式需要完整 TURN 設定。');return;}netConfig={url,username,credential,relay};if(connection)failConnection(connection,'重新建立連線');clearTimeout(signalTimer);const old=peer;peer=null;myId='';$('myCode').textContent='建立中…';if(old)old.destroy();initPeer();}
     function monitorConnection(c){const pc=c.peerConnection;if(!pc){netLog('等待 WebRTC 協商物件');return;}const counts={host:0,srflx:0,relay:0,prflx:0};
         const report=()=>{if(connection!==c)return;networkState('ICE: '+pc.iceConnectionState+' | WebRTC: '+(pc.connectionState||'未知')+' | 收集: '+pc.iceGatheringState);};
         for(const ev of ['iceconnectionstatechange','connectionstatechange','icegatheringstatechange','signalingstatechange'])pc.addEventListener(ev,report);
@@ -218,19 +212,16 @@
     async function copyLink(){try{await navigator.clipboard.writeText(connectUrl);diagnostic('已複製連線網址。');}catch(e){prompt('請複製網址',connectUrl);}}
     function initPeer(){
         if(typeof Peer!=='function'||typeof RTCPeerConnection!=='function'){updateStatus('PeerJS 或 WebRTC 無法使用，請以正式 Safari / Chrome / Edge 開啟。','#d9534f');$('reconnectBtn').style.display='inline-block';return;}
-        netLog('初始化信令服務；'+(window.isSecureContext?'安全環境':'非安全環境，建議 HTTPS'));
-        const defaults=Peer.util?.defaultConfig||window.peerjs?.util?.defaultConfig||{};
-        const iceServers=[...(defaults.iceServers||[{urls:'stun:stun.l.google.com:19302'}]),{urls:'stun:stun1.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}];
-        if(netConfig.url)iceServers.push({urls:netConfig.url,username:netConfig.username,credential:netConfig.credential});
-        const options={debug:1,config:{...defaults,iceServers,iceTransportPolicy:netConfig.relay?'relay':'all',sdpSemantics:'unified-plan'}};
-        let instance;try{instance=new Peer(options);peer=instance;}catch(e){diagnostic(msg(e));$('reconnectBtn').style.display='inline-block';return;}
+        netLog('V1 原生設定：初始化信令服務；'+(window.isSecureContext?'安全環境':'非安全環境，建議 HTTPS'));
+        // Restore the exact V1 PeerJS constructor. Do not override ICE configuration.
+        let instance;try{instance=new Peer();peer=instance;}catch(e){diagnostic(msg(e));$('reconnectBtn').style.display='inline-block';return;}
         clearTimeout(signalTimer);signalTimer=setTimeout(()=>{if(peer===instance&&!instance.open){updateStatus('信令服務連線逾時','#d9534f');netLog('信令服務 30 秒未就緒');$('reconnectBtn').style.display='inline-block';}},TIMEOUT);
         instance.on('open',id=>{if(peer!==instance)return;clearTimeout(signalTimer);myId=id;$('myCode').textContent=id;netLog('信令服務已連線');if(targetPeerId)connectToTarget();else{showHost();updateStatus('等待另一台裝置掃描 QR Code');}});
         instance.on('connection',c=>{if(peer!==instance||connection||sending){c.close();return;}netLog('收到對方連線邀請');setupConnection(c);});
         instance.on('error',e=>{if(peer!==instance)return;netLog('PeerJS '+(e.type||'')+'：'+msg(e));diagnostic('PeerJS：'+msg(e));if(connection&&!ready)failConnection(connection,'建立連線失敗：'+msg(e));else if(!connection){updateStatus('連線服務異常','#d9534f');$('reconnectBtn').style.display='inline-block';}});
         instance.on('disconnected',()=>{if(peer!==instance)return;netLog('信令服務暫時斷線');diagnostic('信令服務暫時斷線；已建立的傳輸可能仍可運作。');if(!connection)$('reconnectBtn').style.display='inline-block';});
     }
-    function connectToTarget(){if(connection||!peer||!peer.open||!targetPeerId)return;updateStatus('尋找目標裝置中…');netLog('發起 WebRTC 連線');try{setupConnection(peer.connect(targetPeerId,{reliable:true,serialization:'binary',metadata:{version:VERSION}}));}catch(e){diagnostic(msg(e));$('reconnectBtn').style.display='inline-block';}}
+    function connectToTarget(){if(connection||!peer||!peer.open||!targetPeerId)return;updateStatus('尋找目標裝置中…');netLog('發起 WebRTC 連線');try{setupConnection(peer.connect(targetPeerId,{reliable:true}));}catch(e){diagnostic(msg(e));$('reconnectBtn').style.display='inline-block';}}
     function reconnect(){
         if(connection||sending)return;$('reconnectBtn').style.display='none';
         if(!peer||peer.destroyed){initPeer();return;}
@@ -242,8 +233,8 @@
     function resetIncoming(){clearTimeout(incomingTimer);incomingTimer=null;incoming=null;}
     function failConnection(c,reason){
         if(connection!==c)return;
-        netLog(reason+' | ICE: '+(c.peerConnection?.iceConnectionState||'未知')+' | 通道: '+(c.dataChannel?.readyState||'未開啟'));$('networkDetails').open=true;connection=null;ready=false;clearTimeout(connectTimer);rejectPending(reason);resetIncoming();$('manualConnect').disabled=false;
-        updateStatus(reason,'#d9534f');diagnostic('已保留成功接收的檔案及尚未確認的傳送清單。');
+        netLog(reason+' | ICE: '+(c.peerConnection?.iceConnectionState||'未知')+' | 通道: '+(c.dataChannel?.readyState||'未開啟'));connection=null;ready=false;clearTimeout(connectTimer);rejectPending(reason);resetIncoming();$('manualConnect').disabled=false;
+        updateStatus(reason,'#d9534f');diagnostic('已保留成功接收的檔案及尚未確認的傳送清單。若仍無法連線，可展開連線診斷。');
         $('reconnectBtn').style.display='inline-block';showHost();renderSelection();
         try{c.close();}catch(e){}
     }
@@ -251,19 +242,19 @@
     function sendControl(c,d){if(connection!==c||!c.open)throw new Error('資料通道已中斷');c.send(d);}
     function setupConnection(c){
         connection=c;ready=false;clearTimeout(connectTimer);$('manualConnect').disabled=true;monitorConnection(c);if(!c.peerConnection)setTimeout(()=>{if(connection===c)monitorConnection(c);},300);
-        connectTimer=setTimeout(()=>failConnection(c,'建立連線或版本確認逾時（60 秒，請查看 ICE 診斷並確認兩端皆為 V3）'),CONNECT_TIMEOUT);
+        connectTimer=setTimeout(()=>failConnection(c,'建立連線或版本確認逾時（60 秒，請確認兩端已更新 V3.1）'),CONNECT_TIMEOUT);
         c.on('open',()=>{if(connection!==c)return;netLog('資料通道已開啟，確認 V3 版本');try{sendControl(c,{type:'hello-v3',version:VERSION});}catch(e){failConnection(c,msg(e));}});
         c.on('data',d=>{if(connection!==c)return;try{handleData(c,d);}catch(e){failConnection(c,'接收處理失敗：'+msg(e));}});
         c.on('error',e=>failConnection(c,'傳輸錯誤：'+msg(e)));
         c.on('close',()=>failConnection(c,'連線已中斷，請重新連線。'));
     }
-    function markReady(){if(ready)return;ready=true;clearTimeout(connectTimer);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic('V3 接收確認模式已啟用');netLog('版本握手完成');routeInfo(connection);renderSelection();}
+    function markReady(){if(ready)return;ready=true;clearTimeout(connectTimer);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic('V1 原生連線 · V3.1 檔案傳輸模式');netLog('版本握手完成');routeInfo(connection);renderSelection();}
     function armIncoming(c){clearTimeout(incomingTimer);incomingTimer=setTimeout(()=>failConnection(c,'接收檔案逾時：'+(incoming?.filename||'')),TIMEOUT);}
     function handleData(c,d){
         if(!d||typeof d!=='object')throw new Error('無效訊息');
         if(d.type==='hello-v3'){if(d.version!==VERSION)throw new Error('版本不相容');sendControl(c,{type:'hello-ack-v3',version:VERSION});markReady();return;}
         if(d.type==='hello-ack-v3'){if(d.version!==VERSION)throw new Error('版本不相容');markReady();return;}
-        if(!ready)throw new Error('請兩端更新為 V3');
+        if(!ready)throw new Error('請兩端更新為 V3.1');
         if(d.type==='ack'){
             if(pending&&d.id===pending.id&&d.stage===pending.stage&&d.bytes===pending.bytes){const p=pending;pending=null;clearTimeout(p.timer);p.resolve();}
             return;
