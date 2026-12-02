@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>🍃 P2P 檔案傳輸大師 V2.1</title>
+    <title>🍃 P2P 檔案傳輸大師 V2.2</title>
     <!-- 引入可愛的圓體字型 -->
     <link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
@@ -75,6 +75,7 @@
         .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #89f7fe, #66a6ff); transition: width 0.1s linear; }
         .progress-text { font-size: 13px; color: #888; text-align: center; margin-top: 5px; display: none; }
     
+        h2 {padding:0 40px;font-size:clamp(18px,4.5vw,24px);}
         .detail {font-size: 13px; color:#526b81; overflow-wrap:anywhere; margin:8px 0;}
         .file-item {min-width:0; gap:5px;}
         .file-item button {font-size:12px; padding:5px 10px; margin:0;}
@@ -102,17 +103,26 @@
         </defs>
     </svg>
 
+    <div style="position:relative"><button id="settingsBtn" class="btn-select" style="position:absolute;right:0;top:0;padding:8px 12px;z-index:1" aria-label="設定" aria-expanded="false" onclick="toggleSettings()">⚙</button></div>
     <h2>
         <svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg>
-        P2P 檔案傳輸大師 V2.1
+        P2P 檔案傳輸大師 V2.2
     </h2>
     
     <div class="box" style="text-align: center;">
         <p id="status" style="font-weight: bold; color: #5c9ce6; font-size: 18px;">正在召喚網路精靈中...</p>
         <button id="reconnectBtn" class="btn-select" style="display:none" onclick="reconnect()">重新連線</button>
-        <div id="diagnostics" class="detail" aria-live="polite"></div>
+
     </div>
 
+    <div class="box" id="settingsBox" hidden>
+        <b>連線設定</b><button class="btn-select" style="float:right" onclick="toggleSettings()">關閉</button>
+        <p class="detail">自動重試與反向連線已啟用（不更換伺服器）。</p>
+        <div id="routeInfo" class="detail">連線路徑：尚未連線</div>
+        <div id="diagnostics" class="detail" aria-live="polite"></div>
+        <pre id="diagLog" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font-size:12px;background:#f5f9ff;padding:8px"></pre>
+        <button class="btn-select" onclick="copyDiagnostics()">複製診斷紀錄</button>
+    </div>
     <div class="box" id="hostBox" style="display: none; text-align: center;">
         <label>📱 <b>請用另一台裝置掃描 QR Code 連線：</b></label><br>
         <div id="qrcode"></div><br>
@@ -157,7 +167,12 @@
     const WINDOW_SIZE = 256 * 1024;
     const HIGH_WATER = 512 * 1024;
     const TIMEOUT = 30000;
-    const VERSION = 2;
+    const VERSION = 2; // retain file protocol compatibility
+    const RETRY_PROTOCOL=1, MAX_ROUNDS=2;
+    const HOST_FORWARD_MS=18000, SCANNER_FORWARD_MS=25000, REVERSE_MS=25000, ROUND_MS=52000;
+    let round=0, session='', roundTimer=null, reverseTimer=null, hostSession=null, signalTimer=null, signalAttempts=0;
+    let exhausted=false, paused=false;
+    const attemptInfo=new WeakMap(), logs=[];
     const targetPeerId = new URLSearchParams(location.search).get('peerId');
     let peer, connection = null, myId = '', connectUrl = '', selectedFiles = [], receivedFilesList = [];
     let sending = false, cancelled = false, incoming = null, incomingTimer = null, pending = null;
@@ -167,7 +182,20 @@
     const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1)+' KB' : (n/1048576).toFixed(2)+' MB';
     const msg = e => e && e.message ? e.message : String(e);
     function updateStatus(t,c='#4a90e2') { $('status').textContent=t; $('status').style.color=c; }
-    function diagnostic(t) { $('diagnostics').textContent=t; }
+    function diagnostic(t) { $('diagnostics').textContent=t; log(t); }
+    function log(t){logs.push(new Date().toLocaleTimeString('zh-TW')+' '+t);if(logs.length>150)logs.shift();$('diagLog').textContent=logs.join('\n');}
+    function toggleSettings(){const p=$('settingsBox');p.hidden=!p.hidden;$('settingsBtn').setAttribute('aria-expanded',String(!p.hidden));}
+    async function copyDiagnostics(){const t='V2.2 '+navigator.userAgent+'\n'+$('routeInfo').textContent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);diagnostic('已複製診斷紀錄');}catch(e){prompt('請複製診斷紀錄',t);}}
+    function clearRound(){clearTimeout(roundTimer);roundTimer=null;}
+    function clearReverse(){clearTimeout(reverseTimer);reverseTimer=null;}
+    function clearSignal(){clearTimeout(signalTimer);signalTimer=null;}
+    function setRetryVisible(show){$('reconnectBtn').style.display=show?'inline-block':'none';}
+    function validMeta(m){return m&&m.retry===RETRY_PROTOCOL&&m.version===VERSION&&typeof m.session==='string'&&m.session.length<=80&&m.session.length>0&&Number.isInteger(m.round)&&m.round>=1&&m.round<=MAX_ROUNDS&&(m.direction==='forward'||m.direction==='reverse');}
+    function makeMeta(direction,s,r){return {version:VERSION,retry:RETRY_PROTOCOL,session:s,round:r,direction};}
+    function connectOptions(m){return {reliable:true,serialization:'binary',metadata:m};}
+    function closeQuiet(c){try{c.close();}catch(e){log('清理連線：'+msg(e));}}
+    function dropAttempt(c){if(connection!==c)return;connection=null;ready=false;clearTimeout(connectTimer);closeQuiet(c);}
+    function newSession(){return (globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));}
     function showProgress(type,p,t) { $(type+'ProgressContainer').style.display='block'; $(type+'ProgressText').style.display='block'; $(type+'ProgressBar').style.width=Math.min(100,Math.max(0,p))+'%'; $(type+'ProgressText').textContent=t; }
     function hideProgress(type) { $(type+'ProgressContainer').style.display='none'; $(type+'ProgressText').style.display='none'; }
     function showHost() {
@@ -179,42 +207,129 @@
         else $('qrcode').textContent='QR Code 載入失敗，請複製網址。';
     }
     async function copyLink(){try{await navigator.clipboard.writeText(connectUrl);diagnostic('已複製連線網址。');}catch(e){prompt('請複製網址',connectUrl);}}
-    function initPeer(){
-        if(typeof Peer!=='function'){updateStatus('PeerJS 載入失敗，請檢查網路後重新整理。','#d9534f');return;}
-        peer=new Peer();
-        peer.on('open',id=>{myId=id;if(targetPeerId) connectToTarget(); else {showHost();updateStatus('等待另一台裝置掃描 QR Code');}});
-        peer.on('connection',c=>{if(connection || sending){c.close();return;}setupConnection(c);});
-        peer.on('error',e=>{diagnostic('PeerJS：'+msg(e));if(connection&&!ready) failConnection(connection,'建立連線失敗：'+msg(e));else if(!connection){updateStatus('連線服務異常','#d9534f');$('reconnectBtn').style.display='inline-block';}});
-        peer.on('disconnected',()=>{diagnostic('信令服務暫時斷線；已建立的傳輸可能仍可運作。');if(!connection)$('reconnectBtn').style.display='inline-block';});
+    function scheduleSignalReconnect(){
+        if(signalTimer||!peer||peer.destroyed||!peer.disconnected)return;
+        if(signalAttempts>=5){if(!ready){updateStatus('連線服務暫時無法使用，請重新連線。','#d9534f');setRetryVisible(true);}return;}
+        const wait=Math.min(1000*2**signalAttempts,8000);signalAttempts++;
+        signalTimer=setTimeout(()=>{signalTimer=null;if(!peer||peer.destroyed||!peer.disconnected)return;try{log('信令重連 '+signalAttempts+'/5');peer.reconnect();}catch(e){log('信令重連失敗：'+msg(e));scheduleSignalReconnect();}},wait);
     }
-    function connectToTarget(){if(connection||!peer||!peer.open)return;updateStatus('尋找目標裝置中…');setupConnection(peer.connect(targetPeerId,{reliable:true,serialization:'binary',metadata:{version:VERSION}}));}
+    function initPeer(){
+        if(typeof Peer!=='function'){updateStatus('PeerJS 載入失敗，請檢查網路後重新整理。','#d9534f');setRetryVisible(true);return;}
+        const instance=new Peer();peer=instance;
+        instance.on('open',id=>{if(peer!==instance)return;myId=id;clearSignal();signalAttempts=0;log('信令服務已連線');
+            if(ready)return;
+            if(targetPeerId){if(!session&&!paused&&!exhausted)connectToTarget();}
+            else {showHost();if(!connection&&!reverseTimer){updateStatus('等待另一台裝置掃描 QR Code');setRetryVisible(false);}}});
+        instance.on('connection',c=>{if(peer!==instance){closeQuiet(c);return;}acceptInvite(c);});
+        instance.on('error',e=>{if(peer!==instance)return;diagnostic('PeerJS：'+(e.type||'')+' '+msg(e));
+            // 信令錯誤不等同資料通道錯誤，不主動關閉已成功的傳輸。
+            if(instance.destroyed&&!ready){updateStatus('連線服務異常，請重新連線。','#d9534f');setRetryVisible(true);}
+            else if(instance.disconnected)scheduleSignalReconnect();
+        });
+        instance.on('disconnected',()=>{if(peer!==instance)return;diagnostic('信令服務暫時斷線，正在自動重連。');if(!ready&&!connection)setRetryVisible(true);scheduleSignalReconnect();});
+    }
+    function connectToTarget(){
+        if(connection||sending||!peer?.open)return;
+        clearRound();paused=false;exhausted=false;session=newSession();round=0;startRound();
+    }
+    function startRound(){
+        if(ready||sending||paused||exhausted)return;
+        if(connection)dropAttempt(connection);
+        clearRound();
+        if(round>=MAX_ROUNDS){exhausted=true;updateStatus('未能建立連線，請點選重新連線或交換掃描方向。','#d9534f');setRetryVisible(true);return;}
+        if(!peer?.open){scheduleSignalReconnect();updateStatus('正在恢復連線服務…');roundTimer=setTimeout(()=>{round++;startRound();},10000);return;}
+        round++;const r=round,s=session;
+        setRetryVisible(false);updateStatus(r===1?'尋找目標裝置中…':'正在自動重新連線…');
+        log('第 '+r+' 輪：掃描端發起');
+        // 掃描端是唯一負責開始下一輪的角色，顯示端只負責同一輪的反向邀請。
+        roundTimer=setTimeout(()=>{if(session===s&&round===r&&!ready&&!paused)startRound();},ROUND_MS);
+        const m=makeMeta('forward',s,r);
+        try{const c=peer.connect(targetPeerId,connectOptions(m));if(!c)throw Error('無法發起連線');setupConnection(c,{kind:'scan-forward',m});}catch(e){diagnostic('發起失敗：'+msg(e));}
+    }
+    function acceptInvite(c){
+        const m=c.metadata;
+        if(ready||sending||paused&&targetPeerId){closeQuiet(c);return;}
+        if(targetPeerId){
+            if(c.peer!==targetPeerId||!validMeta(m)||m.direction!=='reverse'||m.session!==session||m.round!==round||exhausted){closeQuiet(c);return;}
+            if(connection&&attemptInfo.get(connection)?.kind==='scan-reverse'){closeQuiet(c);return;}
+            if(connection)dropAttempt(connection);
+            updateStatus('正在自動交換連線方向…');log('收到反向連線邀請，第 '+round+' 輪');setupConnection(c,{kind:'scan-reverse',m});return;
+        }
+        if(!validMeta(m)||m.direction!=='forward'){
+            if(connection||reverseTimer){closeQuiet(c);return;}hostSession=null;setupConnection(c,{kind:'legacy'});return;
+        }
+        const same=hostSession&&hostSession.remote===c.peer&&hostSession.session===m.session;
+        if((connection||reverseTimer)&&!same){closeQuiet(c);return;}
+        if(same&&m.round<=hostSession.round){closeQuiet(c);return;}
+        clearReverse();if(connection)dropAttempt(connection);
+        hostSession={remote:c.peer,session:m.session,round:m.round};
+        log('收到正常邀請，第 '+m.round+' 輪');updateStatus('正在建立連線…');setupConnection(c,{kind:'host-forward',m});
+    }
+    function scheduleReverse(c,info){
+        const h=hostSession;if(!h||h.remote!==c.peer||h.session!==info.m.session||h.round!==info.m.round)return;
+        clearReverse();updateStatus('正在自動交換連線方向…');log('正常連線未完成，準備反向邀請');
+        const began=Date.now();
+        const attempt=()=>{reverseTimer=null;if(ready||connection||hostSession!==h)return;
+            if(!peer?.open){if(Date.now()-began<5000){scheduleSignalReconnect();reverseTimer=setTimeout(attempt,1000);return;}updateStatus('等待對方重新連線…');showHost();return;}
+            const m=makeMeta('reverse',h.session,h.round);
+            try{const r=peer.connect(h.remote,connectOptions(m));if(!r)throw Error('無法發起反向連線');log('顯示端發起反向連線');setupConnection(r,{kind:'host-reverse',m});}catch(e){diagnostic(msg(e));updateStatus('等待對方重新連線…');showHost();}
+        };reverseTimer=setTimeout(attempt,350);
+    }
     function reconnect(){
-        if(connection||sending)return;
-        $('reconnectBtn').style.display='none';
-        if(!peer||peer.destroyed){initPeer();return;}
-        if(peer.disconnected){try{peer.reconnect();}catch(e){diagnostic(msg(e));$('reconnectBtn').style.display='inline-block';}return;}
+        if(ready||sending)return;
+        clearRound();clearReverse();clearSignal();if(connection)dropAttempt(connection);hostSession=null;session='';round=0;exhausted=false;paused=false;signalAttempts=0;setRetryVisible(false);
+        if(!peer||peer.destroyed){myId='';$('hostBox').style.display='none';initPeer();return;}
+        if(peer.disconnected){try{peer.reconnect();}catch(e){diagnostic(msg(e));scheduleSignalReconnect();setRetryVisible(true);}return;}
         if(targetPeerId)connectToTarget();else{showHost();updateStatus('等待另一台裝置重新掃描');}
+    }
+    function attemptFailed(c,reason){
+        if(connection!==c)return;
+        if(ready){failConnection(c,reason);return;}
+        const info=attemptInfo.get(c)||{kind:'legacy'};log(info.kind+'：'+reason);dropAttempt(c);
+        if(info.kind==='host-forward'){scheduleReverse(c,info);return;}
+        if(info.kind==='host-reverse'){updateStatus('等待對方重新連線…');showHost();setRetryVisible(true);return;}
+        if(info.kind.startsWith('scan-')){updateStatus('正在等待自動重試…');return;}
+        updateStatus(reason,'#d9534f');showHost();setRetryVisible(true);
     }
     function rejectPending(reason){if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(new Error(reason));}}
     function resetIncoming(){clearTimeout(incomingTimer);incomingTimer=null;incoming=null;}
     function failConnection(c,reason){
         if(connection!==c)return;
-        connection=null;ready=false;clearTimeout(connectTimer);rejectPending(reason);resetIncoming();
+        connection=null;ready=false;clearTimeout(connectTimer);clearRound();clearReverse();paused=true;hostSession=null;rejectPending(reason);resetIncoming();$('routeInfo').textContent='連線路徑：已中斷';
         updateStatus(reason,'#d9534f');diagnostic('已保留成功接收的檔案及尚未確認的傳送清單。');
         $('reconnectBtn').style.display='inline-block';showHost();renderSelection();
         try{c.close();}catch(e){}
     }
     function assertConnection(c){if(cancelled)throw new Error('使用者已停止傳送');if(connection!==c||!c.open||!ready||c.dataChannel?.readyState!=='open')throw new Error('資料通道已中斷');}
     function sendControl(c,d){if(connection!==c||!c.open)throw new Error('資料通道已中斷');c.send(d);}
-    function setupConnection(c){
-        connection=c;ready=false;clearTimeout(connectTimer);
-        connectTimer=setTimeout(()=>failConnection(c,'建立連線或版本確認逾時（請兩端使用 V2）'),TIMEOUT);
-        c.on('open',()=>{if(connection!==c)return;try{sendControl(c,{type:'hello-v2',version:VERSION});}catch(e){failConnection(c,msg(e));}});
-        c.on('data',d=>{if(connection!==c)return;try{handleData(c,d);}catch(e){failConnection(c,'接收處理失敗：'+msg(e));}});
-        c.on('error',e=>failConnection(c,'傳輸錯誤：'+msg(e)));
-        c.on('close',()=>failConnection(c,'連線已中斷，請重新連線。'));
+    function setupConnection(c,info={kind:'legacy'}){
+        connection=c;ready=false;clearTimeout(connectTimer);attemptInfo.set(c,info);
+        const timeout=info.kind==='host-forward'?HOST_FORWARD_MS:info.kind==='scan-forward'?SCANNER_FORWARD_MS:info.kind.endsWith('reverse')?REVERSE_MS:TIMEOUT;
+        connectTimer=setTimeout(()=>attemptFailed(c,'建立連線或版本確認逾時'),timeout);
+        const pc=c.peerConnection;
+        if(pc?.addEventListener){
+            const report=()=>{if(connection===c)log('ICE='+pc.iceConnectionState+' | WebRTC='+pc.connectionState+' | gathering='+pc.iceGatheringState);};
+            pc.addEventListener('iceconnectionstatechange',report);pc.addEventListener('connectionstatechange',report);pc.addEventListener('icegatheringstatechange',report);
+            pc.addEventListener('icecandidateerror',e=>{if(connection===c)log('ICE 服務錯誤 '+e.errorCode+' '+(e.url||'')+' '+(e.errorText||''));});
+        }
+        c.on('open',()=>{if(connection!==c)return;try{sendControl(c,{type:'hello-v2',version:VERSION});}catch(e){attemptFailed(c,msg(e));}});
+        c.on('data',d=>{if(connection!==c)return;try{handleData(c,d);}catch(e){attemptFailed(c,'接收處理失敗：'+msg(e));}});
+        c.on('error',e=>attemptFailed(c,'傳輸錯誤：'+msg(e)));
+        c.on('close',()=>attemptFailed(c,'連線已中斷。'));
     }
-    function markReady(){if(ready)return;ready=true;clearTimeout(connectTimer);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic('V2 接收確認模式已啟用');renderSelection();}
+    function markReady(){if(ready)return;ready=true;paused=false;clearTimeout(connectTimer);clearRound();clearReverse();log('連線成功：'+attemptInfo.get(connection)?.kind);readRoute(connection);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic('V2 接收確認模式已啟用');renderSelection();}
+    async function readRoute(c){
+        $('routeInfo').textContent='連線路徑：正在辨識';
+        try{const pc=c.peerConnection;if(!pc?.getStats)throw Error('不支援 getStats');
+            const stats=await pc.getStats();if(connection!==c||!ready)return;
+            let pair=null;stats.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=stats.get(r.selectedCandidatePairId)||pair;});
+            if(!pair)stats.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||r.selected))pair=r;});
+            if(!pair)throw Error('尚無選定路徑');
+            const l=stats.get(pair.localCandidateId)?.candidateType,r=stats.get(pair.remoteCandidateId)?.candidateType;
+            const route=l==='relay'||r==='relay'?'TURN 中繼':l==='host'&&r==='host'?'直接連線（host / host）':l&&r?'直接連線（'+l+' / '+r+'）':'未能辨識';
+            $('routeInfo').textContent='連線路徑：'+route;log($('routeInfo').textContent);
+        }catch(e){if(connection===c&&ready)$('routeInfo').textContent='連線路徑：暫時無法辨識';}
+    }
     function armIncoming(c){clearTimeout(incomingTimer);incomingTimer=setTimeout(()=>failConnection(c,'接收檔案逾時：'+(incoming?.filename||'')),TIMEOUT);}
     function handleData(c,d){
         if(!d||typeof d!=='object')throw new Error('無效訊息');
@@ -349,6 +464,8 @@
         finally{downloading=false;$('downloadAllBtn').disabled=false;$('clearBtn').disabled=false;}
     }
     window.addEventListener('beforeunload',e=>{if(sending||incoming||receivedFilesList.length){e.preventDefault();e.returnValue='';}});
+    window.addEventListener('online',()=>{log('網路已恢復');if(peer?.disconnected){signalAttempts=0;scheduleSignalReconnect();}else if(!ready&&!connection&&targetPeerId&&exhausted&&!paused)reconnect();});
+    window.addEventListener('offline',()=>log('瀏覽器回報離線'));
     initPeer();
     </script>
 </body>
