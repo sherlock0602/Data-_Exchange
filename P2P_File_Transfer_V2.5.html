@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🍃 P2P 檔案傳輸大師 V2.5</title>
+    <!-- 引入可愛的圓體字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=Zen+Maru+Gothic:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        body { 
+            font-family: 'Zen Maru Gothic', 'Varela Round', sans-serif; 
+            padding: 20px; max-width: 650px; margin: 0 auto; line-height: 1.6;
+            background-color: #f0f8ff; /* 粉藍色背景 (AliceBlue) */
+            color: #555;
+        }
+        h2 { 
+            text-align: center; color: #5c9ce6; font-weight: 700; text-shadow: 1px 1px 2px #dbe9f4; 
+            display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 25px;
+        }
+        
+        /* 專屬 SVG 小豆芽圖示樣式 */
+        .svg-icon-title { 
+            width: 38px; height: 38px; 
+            filter: drop-shadow(1px 2px 3px rgba(0,0,0,0.1));
+        }
+
+        .box { 
+            background: white; padding: 20px; margin-top: 15px; 
+            border-radius: 20px; 
+            box-shadow: 0 8px 25px rgba(92, 156, 230, 0.15); 
+            border: 2px solid #dbe9f4;
+            transition: transform 0.3s ease;
+        }
+        .box:hover { transform: translateY(-2px); }
+        
+        button { 
+            padding: 10px 18px; margin-right: 5px; margin-bottom: 5px; 
+            cursor: pointer; color: white; border: none; 
+            border-radius: 25px; font-weight: bold; font-size: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+            font-family: inherit;
+        }
+        button:hover { transform: scale(1.05); }
+        button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        
+        /* 粉藍風格按鈕配色 */
+        .btn-select { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); color: #4a6fa5;}
+        .btn-send { background: linear-gradient(135deg, #89f7fe 0%, #66a6ff 100%); display: none; width: 100%; margin-top: 15px; color: #2b5c9e;}
+        .btn-download-all { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); display: none; width: 100%; margin-bottom: 15px; color: #fff;}
+        
+        #qrcode { margin-top: 15px; background: white; padding: 15px; display: inline-block; border-radius: 15px; border: 2px dashed #a1c4fd; }
+        #fileListPreview { margin-top: 10px; font-size: 14px; color: #777; max-height: 100px; overflow-y: auto; background: #fafafa; padding: 10px; border-radius: 10px; }
+        
+        /* 檔案接收區塊 */
+        #messages { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 15px; }
+        .file-item { 
+            padding: 12px; background: #f7fbff; border-radius: 15px; 
+            border-top: 5px solid #a1c4fd; box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+        }
+        .file-name { font-size: 12px; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center; margin-bottom: 8px; font-weight: bold; color: #666;}
+        img.preview { width: 75px; height: 75px; object-fit: cover; border-radius: 10px; margin-bottom: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .file-icon { font-size: 45px; margin-bottom: 8px; }
+        .btn-dl-single { 
+            padding: 6px 12px; background: #89f7fe; color: #2b5c9e; text-decoration: none; 
+            border-radius: 15px; font-size: 13px; width: 100%; text-align: center; box-sizing: border-box; font-weight: bold;
+        }
+        .btn-dl-single:hover { background: #66a6ff; color: white; }
+
+        /* 進度條設計 */
+        .progress-container { width: 100%; background-color: #f0f0f0; border-radius: 15px; overflow: hidden; margin-top: 10px; display: none; height: 18px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);}
+        .progress-bar { width: 0%; height: 100%; background: linear-gradient(90deg, #89f7fe, #66a6ff); transition: width 0.1s linear; }
+        .progress-text { font-size: 13px; color: #888; text-align: center; margin-top: 5px; display: none; }
+    
+        h2 {padding:0 40px;font-size:clamp(18px,4.5vw,24px);}
+        .detail {font-size: 13px; color:#526b81; overflow-wrap:anywhere; margin:8px 0;}
+        .file-item {min-width:0; gap:5px;}
+        .file-item button {font-size:12px; padding:5px 10px; margin:0;}
+        button:focus-visible, a:focus-visible {outline:3px solid #3469a8; outline-offset:3px;}
+        #messages {margin-top:12px;}
+        #zipLinks a {display:block;margin:8px 0;padding:12px;text-align:center;}
+        @media(max-width:420px){body{padding:12px}.box{padding:14px}#messages{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    </style>
+</head>
+<body>
+
+    <!-- 隱藏的 SVG 豆芽符號定義 (完整保留泥土與原本顏色) -->
+    <svg width="0" height="0" style="position:absolute; display:none;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+            <g id="icon-sprout">
+                <!-- 底部咖啡色泥土圓圈 -->
+                <ellipse cx="12" cy="20" rx="7" ry="2.5" fill="#a1887f"/>
+                <!-- 咖啡色莖部 -->
+                <path d="M12 20 Q10 13 12 8" stroke="#795548" stroke-width="2" fill="none" stroke-linecap="round"/>
+                <!-- 左葉 -->
+                <path d="M11 12 C 4 12 2 4 2 4 C 7 1 13 5 11 12 Z" fill="#81c784" stroke="#2e7d32" stroke-width="1.5" stroke-linejoin="round"/>
+                <!-- 右葉 -->
+                <path d="M12 9 C 19 9 22 2 22 2 C 17 -1 12 3 12 9 Z" fill="#aed581" stroke="#558b2f" stroke-width="1.5" stroke-linejoin="round"/>
+            </g>
+        </defs>
+    </svg>
+
+    <div style="position:relative"><button id="settingsBtn" class="btn-select" style="position:absolute;right:0;top:0;padding:8px 12px;z-index:1" aria-label="設定" aria-expanded="false" onclick="toggleSettings()">⚙</button></div>
+    <h2>
+        <svg class="svg-icon-title" viewBox="0 0 24 24"><use href="#icon-sprout"></use></svg>
+        P2P 檔案傳輸大師 V2.5
+    </h2>
+    
+    <div class="box" style="text-align: center;">
+        <p id="status" style="font-weight: bold; color: #5c9ce6; font-size: 18px;">正在召喚網路精靈中...</p>
+        <p id="routeBrief" class="detail" hidden></p>
+        <button id="reconnectBtn" class="btn-select" style="display:none" onclick="reconnect()">重新連線</button>
+
+    </div>
+
+    <div class="box" id="settingsBox" hidden>
+        <b>連線設定</b><button class="btn-select" style="float:right" onclick="toggleSettings()">關閉</button>
+        <p class="detail">自動重試與反向連線已啟用（不更換伺服器）。雙端支援時自動使用原生二進位高速通道；無法建立時使用 12 KiB 相容模式。</p>
+        <div id="routeInfo" class="detail">連線路徑：尚未連線</div>
+        <label class="detail"><input type="checkbox" id="lanOnly" onchange="changeLanGuard()"> 僅允許可辨識的區網傳輸（流量保護）</label>
+        <p class="detail">預設關閉。開啟後，若無法辨識為可能的區網直連，將阻止傳送及接收。瀏覽器資訊有限，不能保證完全不消耗行動流量；路徑變動也可能有短暫延遲。確保零行動流量仍須關閉行動數據。</p>
+        <div id="diagnostics" class="detail" aria-live="polite"></div>
+        <pre id="diagLog" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font-size:12px;background:#f5f9ff;padding:8px"></pre>
+        <button class="btn-select" onclick="copyDiagnostics()">複製診斷紀錄</button>
+    </div>
+    <div class="box" id="hostBox" style="display: none; text-align: center;">
+        <label>📱 <b>請用另一台裝置掃描 QR Code 連線：</b></label><br>
+        <div id="qrcode"></div><br>
+        <button class="btn-select" onclick="copyLink()">複製連線網址</button>
+    </div>
+
+    <div class="box" id="transferBox" style="display: none;">
+        <label>💧 <b>1. 選擇要傳送的檔案 (可多選，請保持兩台裝置的網頁開啟)：</b></label><br><br>
+        
+        <input type="file" id="fileInput" multiple style="display: none;" onchange="updateFileList(this)">
+        <button id="selectBtn" class="btn-select" onclick="document.getElementById('fileInput').click()">📁 選擇檔案</button>
+        
+        <div id="fileListPreview"></div>
+        <button id="sendBtn" class="btn-send" onclick="sendSelectedFiles()">🚀 開始傳送</button>
+        
+        <!-- 傳送進度條 -->
+        <div id="sendProgressContainer" class="progress-container"><div id="sendProgressBar" class="progress-bar"></div></div>
+        <div id="sendProgressText" class="progress-text"></div>
+        <div id="batchInfo" class="detail" aria-live="polite"></div>
+        <div id="speedInfo" class="detail" hidden></div>
+        <button id="cancelBtn" class="btn-select" style="display:none" onclick="cancelSend()">停止傳送</button>
+    </div>
+
+    <div class="box">
+        <label>📥 <b>2. 接收到的寶物：</b></label>
+        
+        <!-- 接收進度條 -->
+        <div id="recvProgressContainer" class="progress-container"><div id="recvProgressBar" class="progress-bar"></div></div>
+        <div id="recvProgressText" class="progress-text"></div><br>
+
+        <button id="downloadAllBtn" class="btn-download-all" onclick="downloadAllFiles()">🎁 打包全部 ZIP</button>
+        <div id="zipStatus" class="detail" aria-live="polite"></div><div id="zipLinks"></div>
+        <div id="receivedSummary" class="detail">尚未接收檔案</div>
+        <button id="clearBtn" class="btn-select" style="display:none" onclick="clearReceived()">清空已接收檔案</button>
+        <label class="detail"><input type="checkbox" id="previewToggle" onchange="refreshPreviews()"> 顯示圖片縮圖（大量照片建議關閉）</label>
+        <div id="messages"></div>
+    </div>
+
+    <script>
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const CHUNK_SIZE = 12 * 1024;
+    const WINDOW_SIZE = 256 * 1024;
+    const HIGH_WATER = 512 * 1024;
+    const KiB=1024, MiB=1024*1024;
+    // Keep PeerJS control and retry protocol unchanged. The second channel is negotiated
+    // out-of-band, so PeerJS never receives its datachannel event or binary payloads.
+    const NATIVE_CAP='native-binary-v1', NATIVE_ID=42, FRAME_HEADER=12;
+    const MAX_FRAME=256*KiB, OLD_MAX_FRAME=64*KiB, NATIVE_TIMEOUT=60000, NATIVE_SETUP_TIMEOUT=5000;
+    const PIPE_CAP="window-v1", READ_BATCH=1*MiB;
+    const LEGACY_PROFILE=Object.freeze({chunk:CHUNK_SIZE,window:WINDOW_SIZE,high:HIGH_WATER});
+    const NATIVE_PROFILE=Object.freeze({window:4*MiB,high:2*MiB});
+    const WAN_PROFILE=Object.freeze({window:16*MiB,high:4*MiB,frame:128*KiB});
+    const LAN_PROFILE=Object.freeze({window:32*MiB,high:8*MiB,frame:256*KiB});
+    const nativeStates=new WeakMap();
+    let activeSendMode=null;
+    function maxFrame(c,pipeline){const n=c.peerConnection?.sctp?.maxMessageSize, cap=pipeline?MAX_FRAME:OLD_MAX_FRAME;
+        return n===0||n===Infinity?cap:Number.isFinite(n)&&n>0?Math.min(cap,Math.floor(n)):16*KiB;}
+    function nativeUsable(c){const n=nativeStates.get(c);return !!(n&&!n.disabled&&n.localReady&&n.remoteReady&&n.dc?.readyState==='open'&&n.frame>=1024);}
+    function nativeLabel(c){return nativeUsable(c)?(nativeStates.get(c).pipeline?'原生滑動視窗':'原生二進位高速')+' · 協商封包上限 '+fmt(nativeStates.get(c).frame):'相容模式 · 12 KiB';}
+    function nativeDisable(c,reason,notify=true){
+        const n=nativeStates.get(c);if(!n||n.disabled)return;
+        n.disabled=true;clearTimeout(n.timer);clearTimeout(n.rxTimer);if(n.rx)n.rx.length=0;log('原生通道：'+reason);
+        if(connection===c&&(activeSendMode==='native'||incoming?.mode==='native')){failConnection(c,'原生高速傳輸中斷：'+reason);return;}
+        if(notify&&connection===c&&c.open){try{sendControl(c,{type:'native-off-v1'});}catch(e){}}
+        try{n.dc?.close();}catch(e){}
+        if(connection===c&&ready)diagnostic('使用相容模式；'+reason);
+    }
+    function closeNative(c){const n=nativeStates.get(c);if(!n)return;n.disabled=true;clearTimeout(n.timer);clearTimeout(n.rxTimer);if(n.rx)n.rx.length=0;try{n.dc?.close();}catch(e){}}
+    function startNative(c,pipeline=false){
+        if(nativeStates.has(c)||connection!==c||!ready)return;
+        const n={dc:null,disabled:false,localReady:false,remoteReady:false,pipeline,frame:maxFrame(c,pipeline),timer:null,rx:[],rxBytes:0,rxTimer:null,chain:Promise.resolve()};nativeStates.set(c,n);
+        try{
+            if(n.frame<1024||!c.peerConnection?.createDataChannel||c.dataChannel?.id===NATIVE_ID)throw Error('瀏覽器不支援獨立高速通道');
+            const dc=c.peerConnection.createDataChannel('p2p-native-v1',{negotiated:true,id:NATIVE_ID,ordered:true});
+            n.dc=dc;dc.binaryType='arraybuffer';
+            const opened=()=>{if(connection!==c||n.disabled||n.localReady)return;n.localReady=true;
+                try{sendControl(c,{type:'native-ready-v1',frame:n.frame});nativeReadyStatus(c);}catch(e){nativeDisable(c,msg(e));}};
+            dc.onopen=opened;dc.onclose=()=>nativeDisable(c,'資料通道已關閉');dc.onerror=()=>nativeDisable(c,'資料通道錯誤');
+            dc.onmessage=e=>{if(connection!==c||n.disabled)return;
+                if(n.pipeline)queueNativeReceive(c,n,e.data);else try{processNativeMessage(c,n,e.data,false);}catch(e){attemptFailed(c,'接收處理失敗：'+msg(e));}};
+            n.timer=setTimeout(()=>{if(!nativeUsable(c))nativeDisable(c,'高速通道建立逾時');},NATIVE_SETUP_TIMEOUT);
+            if(dc.readyState==='open')opened();
+        }catch(e){nativeDisable(c,msg(e));}
+    }
+    function nativeReadyStatus(c){if(nativeUsable(c)){clearTimeout(nativeStates.get(c).timer);diagnostic('原生二進位高速模式已啟用 · '+nativeLabel(c));}}
+    function noteNativeReady(c,d){const n=nativeStates.get(c);if(!n||n.disabled)return;
+        if(!Number.isInteger(d.frame)||d.frame<1024||d.frame>(n.pipeline?MAX_FRAME:OLD_MAX_FRAME)){nativeDisable(c,'對方高速通道參數不合法');return;}
+        n.frame=Math.min(n.frame,d.frame);n.remoteReady=true;nativeReadyStatus(c);
+    }
+    async function chooseTransferMode(c){
+        const n=nativeStates.get(c),deadline=performance.now()+NATIVE_SETUP_TIMEOUT;
+        while(n&&!n.disabled&&!nativeUsable(c)&&performance.now()<deadline){assertConnection(c);await delay(25);}
+        assertConnection(c);return nativeUsable(c)?'native':'legacy';
+    }
+    function profileFor(c,mode){if(mode==='native'){const n=nativeStates.get(c),lan=routeLooksLocal(),p=n.pipeline?(lan?LAN_PROFILE:WAN_PROFILE):NATIVE_PROFILE;return {...p,pipeline:n.pipeline,lan,chunk:Math.min(n.frame,p.frame||OLD_MAX_FRAME)-FRAME_HEADER};}const limit=c.peerConnection?.sctp?.maxMessageSize;return {...LEGACY_PROFILE,chunk:Number.isFinite(limit)&&limit>0?Math.min(CHUNK_SIZE,Math.max(1,Math.floor(limit)-1024)):CHUNK_SIZE};}
+    function crcBytes(bytes){let crc=0xffffffff;for(let i=0;i<bytes.length;i++)crc=crcTable[(crc^bytes[i])&255]^(crc>>>8);return (crc^0xffffffff)>>>0;}
+    function nativeFrame(offset,data){const frame=new ArrayBuffer(FRAME_HEADER+data.byteLength),v=new DataView(frame),payload=new Uint8Array(data);
+        v.setFloat64(0,offset,true);v.setUint32(8,crcBytes(payload),true);new Uint8Array(frame,FRAME_HEADER).set(payload);return frame;}
+    // The worker reads a bounded batch, builds CRC frames, or validates a batch of incoming frames.
+    function crcJobFactory(){
+        const table=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i&1)?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
+        const crc=bytes=>{let v=0xffffffff;for(let i=0;i<bytes.length;i++)v=table[(v^bytes[i])&255]^(v>>>8);return (v^0xffffffff)>>>0;};
+        return async function job(d){
+            if(d.op==='prepare'){
+                const data=new Uint8Array(await d.file.slice(d.offset,d.end).arrayBuffer()),frames=[];
+                if(data.length!==d.end-d.offset)throw Error('檔案預讀長度錯誤');
+                for(let i=0;i<data.length;i+=d.chunk){const bytes=data.subarray(i,i+d.chunk),frame=new ArrayBuffer(12+bytes.length),v=new DataView(frame);v.setFloat64(0,d.offset+i,true);v.setUint32(8,crc(bytes),true);new Uint8Array(frame,12).set(bytes);frames.push(frame);}
+                return frames;
+            }
+            if(d.op==='verify'){
+                for(const frame of d.frames){if(!(frame instanceof ArrayBuffer)||frame.byteLength<=12||frame.byteLength>d.max)throw Error('原生分塊格式或大小錯誤');const v=new DataView(frame),off=v.getFloat64(0,true);if(!Number.isSafeInteger(off)||off<0||v.getUint32(8,true)!==crc(new Uint8Array(frame,12)))throw Error('原生分塊位置或 CRC32 驗證失敗');}
+                return d.frames;
+            }
+            throw Error('未知背景工作');
+        };
+    }
+    const localCRCJob=crcJobFactory();let crcWorker=null,workerChecked=false,workerSeq=0;const workerJobs=new Map();
+    function initCRCWorker(){if(workerChecked)return;workerChecked=true;let url;
+        try{const source='const job=('+crcJobFactory.toString()+')();self.onmessage=async e=>{const {id,...d}=e.data;try{const frames=await job(d);self.postMessage({id,frames},frames);}catch(e){self.postMessage({id,error:String(e.message||e)});}};';
+            url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));crcWorker=new Worker(url);
+            crcWorker.onmessage=e=>{const p=workerJobs.get(e.data.id);if(!p)return;workerJobs.delete(e.data.id);clearTimeout(p.timer);if(e.data.error)p.reject(Error(e.data.error));else p.resolve(e.data.frames);};
+            crcWorker.onerror=()=>{for(const p of workerJobs.values()){clearTimeout(p.timer);p.reject(Error('背景驗證工作中斷'));}workerJobs.clear();crcWorker?.terminate();crcWorker=null;};
+        }catch(e){crcWorker=null;}finally{if(url)URL.revokeObjectURL(url);}
+    }
+    function crcJob(d){initCRCWorker();if(!crcWorker)return localCRCJob(d);
+        return new Promise((resolve,reject)=>{const id=++workerSeq;const timer=setTimeout(()=>{workerJobs.delete(id);reject(Error('背景驗證逾時'));},NATIVE_TIMEOUT);workerJobs.set(id,{resolve,reject,timer});try{crcWorker.postMessage({id,...d},d.op==='verify'?d.frames:[]);}catch(e){clearTimeout(timer);workerJobs.delete(id);reject(e);}});
+    }
+    function processNativeMessage(c,n,data,verified){
+        if(typeof data==='string'){const d=JSON.parse(data);if(!d||!['header','ack','checkpoint','eof'].includes(d.type))throw Error('原生控制訊息錯誤');handleData(c,d,'native');return;}
+        if(!(data instanceof ArrayBuffer)||data.byteLength<=FRAME_HEADER||data.byteLength>n.frame)throw Error('原生分塊格式或大小錯誤');
+        const v=new DataView(data),offset=v.getFloat64(0,true),payload=new Uint8Array(data,FRAME_HEADER);
+        if(!Number.isSafeInteger(offset)||offset<0||(!verified&&v.getUint32(8,true)!==crcBytes(payload)))throw Error('原生分塊位置或 CRC32 驗證失敗');
+        handleData(c,{type:'chunk',id:incoming?.id,offset,data:payload},'native');
+    }
+    function queueNativeWork(c,n,fn){n.chain=n.chain.then(async()=>{if(connection===c&&!n.disabled)await fn();}).catch(e=>{if(connection===c&&!n.disabled)attemptFailed(c,'接收處理失敗：'+msg(e));});}
+    function flushNativeReceive(c,n){clearTimeout(n.rxTimer);n.rxTimer=null;if(!n.rx.length)return;const frames=n.rx;n.rx=[];n.rxBytes=0;
+        queueNativeWork(c,n,async()=>{const verified=await crcJob({op:'verify',frames,max:n.frame});if(connection!==c||n.disabled)return;for(const f of verified)processNativeMessage(c,n,f,true);});}
+    function queueNativeReceive(c,n,data){
+        if(typeof data==='string'){flushNativeReceive(c,n);queueNativeWork(c,n,()=>processNativeMessage(c,n,data,false));return;}
+        if(!(data instanceof ArrayBuffer)||data.byteLength<=FRAME_HEADER||data.byteLength>n.frame){attemptFailed(c,'接收處理失敗：原生分塊格式或大小錯誤');return;}
+        n.rx.push(data);n.rxBytes+=data.byteLength;if(n.rxBytes>=READ_BATCH)flushNativeReceive(c,n);else if(!n.rxTimer)n.rxTimer=setTimeout(()=>flushNativeReceive(c,n),8);
+    }
+    function wireSend(c,d,mode){
+        if(mode!=='native'){sendControl(c,d);return;}
+        const n=nativeStates.get(c);if(!n||n.disabled||n.dc?.readyState!=='open')throw Error('原生資料通道已中斷');
+        const value=d.type==='chunk'?nativeFrame(d.offset,d.data):JSON.stringify(d);
+        const length=typeof value==='string'?new TextEncoder().encode(value).length:value.byteLength;
+        if(length>n.frame)throw Error('資料超過協商的訊息大小上限');n.dc.send(value);
+    }
+    function makeSpeedMeter(started,total){
+        let sampleAt=started,sampleBytes=0,current=0,peak=0,average=0,confirmed=0,lastAck=started,hasSample=false;
+        return {
+            update(bytes,now=performance.now(),force=false){
+                if(bytes>confirmed)lastAck=now;confirmed=bytes;const elapsed=Math.max(1,now-started);average=bytes*1000/elapsed;
+                const interval=now-sampleAt;
+                if((interval>=500 && bytes>sampleBytes) || (force&&!hasSample)){
+                    const rate=Math.max(0,(bytes-sampleBytes)*1000/Math.max(1,interval));
+                    current=hasSample?current*.35+rate*.65:rate;peak=Math.max(peak,rate);hasSample=true;sampleAt=now;sampleBytes=bytes;
+                }
+                // If confirmations pause, show waiting instead of a misleading speed or ETA.
+                const waiting=now-lastAck>=2000;
+                return {current,peak,average,eta:total>confirmed?(hasSample&&current>0&&!waiting?(total-confirmed)/current:NaN):0,hasSample,waiting};
+            }
+        };
+    }
+    const speedText=n=>fmt(Math.max(0,Math.round(n)))+'/s';
+    function etaText(seconds){if(!Number.isFinite(seconds))return '估算中';seconds=Math.max(0,Math.ceil(seconds));if(seconds<60)return seconds+' 秒';if(seconds<3600)return Math.floor(seconds/60)+' 分 '+seconds%60+' 秒';return Math.floor(seconds/3600)+' 小時 '+Math.floor(seconds%3600/60)+' 分';}
+
+    const TIMEOUT = 30000;
+    const VERSION = 2; // retain file protocol compatibility
+    const RETRY_PROTOCOL=1, MAX_ROUNDS=2;
+    const HOST_FORWARD_MS=18000, SCANNER_FORWARD_MS=25000, REVERSE_MS=25000, ROUND_MS=52000;
+    let round=0, session='', roundTimer=null, reverseTimer=null, hostSession=null, signalTimer=null, signalAttempts=0;
+    let exhausted=false, paused=false;
+    const attemptInfo=new WeakMap(), logs=[];
+    const targetPeerId = new URLSearchParams(location.search).get('peerId');
+    let peer, connection = null, myId = '', connectUrl = '', selectedFiles = [], receivedFilesList = [];
+    let sending = false, cancelled = false, incoming = null, incomingTimer = null, pending = null;
+    let sequence = 0, ready = false, downloading = false, connectTimer = null;
+    let zipUrls=[], zipGeneration=0;
+    let routeState={kind:'unknown'},routeTimer=null,routeBusy=false;let sliding=null;
+    const delay = ms => new Promise(r => setTimeout(r, ms));
+    const fmt = n => n < 1024 ? n + ' B' : n < 1048576 ? (n/1024).toFixed(1)+' KiB' : (n/1048576).toFixed(2)+' MiB';
+    const msg = e => e && e.message ? e.message : String(e);
+    function updateStatus(t,c='#4a90e2') { $('status').textContent=t; $('status').style.color=c; }
+    function diagnostic(t) { $('diagnostics').textContent=t; log(t); }
+    function log(t){logs.push(new Date().toLocaleTimeString('zh-TW')+' '+t);if(logs.length>150)logs.shift();$('diagLog').textContent=logs.join('\n');}
+    function toggleSettings(){const p=$('settingsBox');p.hidden=!p.hidden;$('settingsBtn').setAttribute('aria-expanded',String(!p.hidden));}
+    async function copyDiagnostics(){const t='V2.5 '+navigator.userAgent+'\n'+$('routeInfo').textContent+'\n'+logs.join('\n');try{await navigator.clipboard.writeText(t);diagnostic('已複製診斷紀錄');}catch(e){prompt('請複製診斷紀錄',t);}}
+    function clearRound(){clearTimeout(roundTimer);roundTimer=null;}
+    function clearReverse(){clearTimeout(reverseTimer);reverseTimer=null;}
+    function clearSignal(){clearTimeout(signalTimer);signalTimer=null;}
+    function setRetryVisible(show){$('reconnectBtn').style.display=show?'inline-block':'none';}
+    function validMeta(m){return m&&m.retry===RETRY_PROTOCOL&&m.version===VERSION&&typeof m.session==='string'&&m.session.length<=80&&m.session.length>0&&Number.isInteger(m.round)&&m.round>=1&&m.round<=MAX_ROUNDS&&(m.direction==='forward'||m.direction==='reverse');}
+    function makeMeta(direction,s,r){return {version:VERSION,retry:RETRY_PROTOCOL,session:s,round:r,direction};}
+    function connectOptions(m){return {reliable:true,serialization:'binary',metadata:m};}
+    function closeQuiet(c){try{c.close();}catch(e){log('清理連線：'+msg(e));}}
+    function dropAttempt(c){if(connection!==c)return;connection=null;ready=false;clearTimeout(connectTimer);closeNative(c);closeQuiet(c);}
+    function newSession(){return (globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));}
+    function showProgress(type,p,t) { $(type+'ProgressContainer').style.display='block'; $(type+'ProgressText').style.display='block'; $(type+'ProgressBar').style.width=Math.min(100,Math.max(0,p))+'%'; $(type+'ProgressText').textContent=t; }
+    function hideProgress(type) { $(type+'ProgressContainer').style.display='none'; $(type+'ProgressText').style.display='none'; }
+    function showHost() {
+        if(targetPeerId || !myId) return;
+        $('hostBox').style.display='block';
+        const u=new URL(location.href); u.searchParams.set('peerId',myId); u.hash=''; connectUrl=u.href;
+        $('qrcode').textContent='';
+        if(typeof QRCode==='function') new QRCode($('qrcode'),{text:connectUrl,width:180,height:180,colorDark:'#5c9ce6',colorLight:'#ffffff'});
+        else $('qrcode').textContent='QR Code 載入失敗，請複製網址。';
+    }
+    async function copyLink(){try{await navigator.clipboard.writeText(connectUrl);diagnostic('已複製連線網址。');}catch(e){prompt('請複製網址',connectUrl);}}
+    function scheduleSignalReconnect(){
+        if(signalTimer||!peer||peer.destroyed||!peer.disconnected)return;
+        if(signalAttempts>=5){if(!ready){updateStatus('連線服務暫時無法使用，請重新連線。','#d9534f');setRetryVisible(true);}return;}
+        const wait=Math.min(1000*2**signalAttempts,8000);signalAttempts++;
+        signalTimer=setTimeout(()=>{signalTimer=null;if(!peer||peer.destroyed||!peer.disconnected)return;try{log('信令重連 '+signalAttempts+'/5');peer.reconnect();}catch(e){log('信令重連失敗：'+msg(e));scheduleSignalReconnect();}},wait);
+    }
+    function initPeer(){
+        if(typeof Peer!=='function'){updateStatus('PeerJS 載入失敗，請檢查網路後重新整理。','#d9534f');setRetryVisible(true);return;}
+        const instance=new Peer();peer=instance;
+        instance.on('open',id=>{if(peer!==instance)return;myId=id;clearSignal();signalAttempts=0;log('信令服務已連線');
+            if(ready)return;
+            if(targetPeerId){if(!session&&!paused&&!exhausted)connectToTarget();}
+            else {showHost();if(!connection&&!reverseTimer){updateStatus('等待另一台裝置掃描 QR Code');setRetryVisible(false);}}});
+        instance.on('connection',c=>{if(peer!==instance){closeQuiet(c);return;}acceptInvite(c);});
+        instance.on('error',e=>{if(peer!==instance)return;diagnostic('PeerJS：'+(e.type||'')+' '+msg(e));
+            // 信令錯誤不等同資料通道錯誤，不主動關閉已成功的傳輸。
+            if(instance.destroyed&&!ready){updateStatus('連線服務異常，請重新連線。','#d9534f');setRetryVisible(true);}
+            else if(instance.disconnected)scheduleSignalReconnect();
+        });
+        instance.on('disconnected',()=>{if(peer!==instance)return;diagnostic('信令服務暫時斷線，正在自動重連。');if(!ready&&!connection)setRetryVisible(true);scheduleSignalReconnect();});
+    }
+    function connectToTarget(){
+        if(connection||sending||!peer?.open)return;
+        clearRound();paused=false;exhausted=false;session=newSession();round=0;startRound();
+    }
+    function startRound(){
+        if(ready||sending||paused||exhausted)return;
+        if(connection)dropAttempt(connection);
+        clearRound();
+        if(round>=MAX_ROUNDS){exhausted=true;updateStatus('未能建立連線，請點選重新連線或交換掃描方向。','#d9534f');setRetryVisible(true);return;}
+        if(!peer?.open){scheduleSignalReconnect();updateStatus('正在恢復連線服務…');roundTimer=setTimeout(()=>{round++;startRound();},10000);return;}
+        round++;const r=round,s=session;
+        setRetryVisible(false);updateStatus(r===1?'尋找目標裝置中…':'正在自動重新連線…');
+        log('第 '+r+' 輪：掃描端發起');
+        // 掃描端是唯一負責開始下一輪的角色，顯示端只負責同一輪的反向邀請。
+        roundTimer=setTimeout(()=>{if(session===s&&round===r&&!ready&&!paused)startRound();},ROUND_MS);
+        const m=makeMeta('forward',s,r);
+        try{const c=peer.connect(targetPeerId,connectOptions(m));if(!c)throw Error('無法發起連線');setupConnection(c,{kind:'scan-forward',m});}catch(e){diagnostic('發起失敗：'+msg(e));}
+    }
+    function acceptInvite(c){
+        const m=c.metadata;
+        if(ready||sending||paused&&targetPeerId){closeQuiet(c);return;}
+        if(targetPeerId){
+            if(c.peer!==targetPeerId||!validMeta(m)||m.direction!=='reverse'||m.session!==session||m.round!==round||exhausted){closeQuiet(c);return;}
+            if(connection&&attemptInfo.get(connection)?.kind==='scan-reverse'){closeQuiet(c);return;}
+            if(connection)dropAttempt(connection);
+            updateStatus('正在自動交換連線方向…');log('收到反向連線邀請，第 '+round+' 輪');setupConnection(c,{kind:'scan-reverse',m});return;
+        }
+        if(!validMeta(m)||m.direction!=='forward'){
+            if(connection||reverseTimer){closeQuiet(c);return;}hostSession=null;setupConnection(c,{kind:'legacy'});return;
+        }
+        const same=hostSession&&hostSession.remote===c.peer&&hostSession.session===m.session;
+        if((connection||reverseTimer)&&!same){closeQuiet(c);return;}
+        if(same&&m.round<=hostSession.round){closeQuiet(c);return;}
+        clearReverse();if(connection)dropAttempt(connection);
+        hostSession={remote:c.peer,session:m.session,round:m.round};
+        log('收到正常邀請，第 '+m.round+' 輪');updateStatus('正在建立連線…');setupConnection(c,{kind:'host-forward',m});
+    }
+    function scheduleReverse(c,info){
+        const h=hostSession;if(!h||h.remote!==c.peer||h.session!==info.m.session||h.round!==info.m.round)return;
+        clearReverse();updateStatus('正在自動交換連線方向…');log('正常連線未完成，準備反向邀請');
+        const began=Date.now();
+        const attempt=()=>{reverseTimer=null;if(ready||connection||hostSession!==h)return;
+            if(!peer?.open){if(Date.now()-began<5000){scheduleSignalReconnect();reverseTimer=setTimeout(attempt,1000);return;}updateStatus('等待對方重新連線…');showHost();return;}
+            const m=makeMeta('reverse',h.session,h.round);
+            try{const r=peer.connect(h.remote,connectOptions(m));if(!r)throw Error('無法發起反向連線');log('顯示端發起反向連線');setupConnection(r,{kind:'host-reverse',m});}catch(e){diagnostic(msg(e));updateStatus('等待對方重新連線…');showHost();}
+        };reverseTimer=setTimeout(attempt,350);
+    }
+    function reconnect(){
+        if(ready||sending)return;
+        clearRound();clearReverse();clearSignal();if(connection)dropAttempt(connection);hostSession=null;session='';round=0;exhausted=false;paused=false;signalAttempts=0;setRetryVisible(false);
+        if(!peer||peer.destroyed){myId='';$('hostBox').style.display='none';initPeer();return;}
+        if(peer.disconnected){try{peer.reconnect();}catch(e){diagnostic(msg(e));scheduleSignalReconnect();setRetryVisible(true);}return;}
+        if(targetPeerId)connectToTarget();else{showHost();updateStatus('等待另一台裝置重新掃描');}
+    }
+    function attemptFailed(c,reason){
+        if(connection!==c)return;
+        if(ready){failConnection(c,reason);return;}
+        const info=attemptInfo.get(c)||{kind:'legacy'};log(info.kind+'：'+reason);dropAttempt(c);
+        if(info.kind==='host-forward'){scheduleReverse(c,info);return;}
+        if(info.kind==='host-reverse'){updateStatus('等待對方重新連線…');showHost();setRetryVisible(true);return;}
+        if(info.kind.startsWith('scan-')){updateStatus('正在等待自動重試…');return;}
+        updateStatus(reason,'#d9534f');showHost();setRetryVisible(true);
+    }
+    function rejectPending(reason){if(pending){const p=pending;pending=null;clearTimeout(p.timer);p.reject(new Error(reason));}}
+    function resetIncoming(){clearTimeout(incomingTimer);incomingTimer=null;incoming=null;}
+    function failConnection(c,reason){
+        if(connection!==c)return;
+        connection=null;ready=false;clearTimeout(connectTimer);clearRound();clearReverse();paused=true;hostSession=null;stopRouteMonitor();sliding?.wake?.();rejectPending(reason);resetIncoming();$('routeInfo').textContent='連線路徑：已中斷';
+        updateStatus(reason,'#d9534f');log(reason);diagnostic('已保留成功接收的檔案及尚未確認的傳送清單。');
+        $('reconnectBtn').style.display='inline-block';showHost();renderSelection();
+        closeNative(c);try{c.close();}catch(e){}
+    }
+    function assertConnection(c){if(cancelled)throw new Error('使用者已停止傳送');if(connection!==c||!c.open||!ready||c.dataChannel?.readyState!=='open')throw new Error('資料通道已中斷');}
+    function sendControl(c,d){if(connection!==c||!c.open)throw new Error('資料通道已中斷');c.send(d);}
+    function setupConnection(c,info={kind:'legacy'}){
+        connection=c;ready=false;clearTimeout(connectTimer);attemptInfo.set(c,info);
+        const timeout=info.kind==='host-forward'?HOST_FORWARD_MS:info.kind==='scan-forward'?SCANNER_FORWARD_MS:info.kind.endsWith('reverse')?REVERSE_MS:TIMEOUT;
+        connectTimer=setTimeout(()=>attemptFailed(c,'建立連線或版本確認逾時'),timeout);
+        const pc=c.peerConnection;
+        if(pc?.addEventListener){
+            const report=()=>{if(connection===c)log('ICE='+pc.iceConnectionState+' | WebRTC='+pc.connectionState+' | gathering='+pc.iceGatheringState);};
+            pc.addEventListener('iceconnectionstatechange',report);pc.addEventListener('connectionstatechange',report);pc.addEventListener('icegatheringstatechange',report);
+            pc.addEventListener('icecandidateerror',e=>{if(connection===c)log('ICE 服務錯誤 '+e.errorCode+' '+(e.url||'')+' '+(e.errorText||''));});
+        }
+        c.on('open',()=>{if(connection!==c)return;try{sendControl(c,{type:'hello-v2',version:VERSION,nativeCap:NATIVE_CAP,pipeCap:PIPE_CAP});}catch(e){attemptFailed(c,msg(e));}});
+        c.on('data',d=>{if(connection!==c)return;try{handleData(c,d);}catch(e){attemptFailed(c,'接收處理失敗：'+msg(e));}});
+        c.on('error',e=>attemptFailed(c,'傳輸錯誤：'+msg(e)));
+        c.on('close',()=>attemptFailed(c,'連線已中斷。'));
+    }
+    function markReady(){if(ready)return;ready=true;paused=false;clearTimeout(connectTimer);clearRound();clearReverse();log('連線成功：'+attemptInfo.get(connection)?.kind);startRouteMonitor(connection);$('hostBox').style.display='none';$('transferBox').style.display='block';$('reconnectBtn').style.display='none';updateStatus('連線成功！可以互相傳送檔案','#3b8a6a');diagnostic('連線成功，正在確認傳輸模式');renderSelection();}
+    function privateIPv4(a){if(typeof a!=='string'||!/^\d{1,3}(\.\d{1,3}){3}$/.test(a))return null;const v=a.split('.').map(Number);if(v.some(x=>x>255))return null;return v[0]===10||v[0]===192&&v[1]===168||v[0]===172&&v[1]>=16&&v[1]<=31?v:null;}
+    function classifyRoute(l,r){
+        const a=l?.candidateType,b=r?.candidateType;if(a==='relay'||b==='relay')return {kind:'relay',text:'TURN 中繼 · 可能使用行動流量'};
+        if(a==='host'&&b==='host'){
+            const x=privateIPv4(l.address||l.ip),y=privateIPv4(r.address||r.ip);
+            if(x&&y&&x.slice(0,3).join('.')===y.slice(0,3).join('.'))return {kind:'lan',text:'疑似區網直連'};
+            return {kind:'unknown',text:'直連，無法確認是否為區網 · 可能使用行動流量'};
+        }
+        if(a&&b)return {kind:'internet',text:'直連（非明確區網） · 可能使用行動流量'};
+        return {kind:'unknown',text:'網路路徑未知 · 可能使用行動流量'};
+    }
+    function changeLanGuard(){if($('lanOnly').checked&&(sending||incoming)&&!routeLooksLocal()&&connection)failConnection(connection,'流量保護：無法確認區網，已停止傳輸');}
+    function routeLooksLocal(){return routeState.kind==='lan'&&performance.now()-(routeState.checkedAt||0)<=3000;}
+    function guardRoute(){if($('lanOnly').checked&&!routeLooksLocal())throw Error('流量保護：無法確認區網。可在設定中關閉限制。');}
+    function stopRouteMonitor(){clearInterval(routeTimer);routeTimer=null;routeState={kind:'unknown'};$('routeBrief').hidden=true;}
+    function startRouteMonitor(c){stopRouteMonitor();$('routeBrief').hidden=false;$('routeBrief').textContent='正在辨識網路路徑…';readRoute(c);routeTimer=setInterval(()=>{if(connection===c&&$('lanOnly').checked&&(sending||incoming)&&!routeLooksLocal()){failConnection(c,'流量保護：網路路徑資訊已失效');return;}readRoute(c);},1000);}
+    async function readRoute(c){
+        if(connection!==c||!ready||routeBusy)return;routeBusy=true;let result={kind:'unknown',text:'網路路徑未知 · 可能使用行動流量'};
+        try{const pc=c.peerConnection;if(!pc?.getStats)throw Error('不支援 getStats');const stats=await pc.getStats();
+            let pair=null;stats.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=stats.get(r.selectedCandidatePairId)||pair;});
+            if(!pair){const candidates=[];stats.forEach(r=>{if(r.type==='candidate-pair'&&r.state==='succeeded'&&(r.nominated||r.selected))candidates.push(r);});if(candidates.length===1)pair=candidates[0];}
+            if(pair&&pair.state==='succeeded')result=classifyRoute(stats.get(pair.localCandidateId),stats.get(pair.remoteCandidateId));
+        }catch(e){}finally{routeBusy=false;}
+        if(connection!==c||!ready)return;const changed=routeState.text!==result.text;routeState={...result,checkedAt:performance.now()};
+        $('routeInfo').textContent='連線路徑：'+result.text;$('routeBrief').textContent=result.text;$('routeBrief').hidden=false;if(changed)log($('routeInfo').textContent);
+        if($('lanOnly').checked&&(sending||incoming)&&result.kind!=='lan')failConnection(c,'流量保護：網路路徑不明或已改變，已停止傳輸');
+    }
+    function armIncoming(c){clearTimeout(incomingTimer);incomingTimer=setTimeout(()=>failConnection(c,'接收檔案逾時：'+(incoming?.filename||'')),incoming?.mode==='native'?NATIVE_TIMEOUT:TIMEOUT);}
+    function handleData(c,d,mode='legacy'){
+        if(!d||typeof d!=='object')throw new Error('無效訊息');
+        if(d.type==='hello-v2'){if(d.version!==VERSION)throw new Error('版本不相容');sendControl(c,{type:'hello-ack-v2',version:VERSION,nativeCap:NATIVE_CAP,pipeCap:PIPE_CAP});markReady();if(d.nativeCap===NATIVE_CAP)startNative(c,d.pipeCap===PIPE_CAP);return;}
+        if(d.type==='hello-ack-v2'){if(d.version!==VERSION)throw new Error('版本不相容');markReady();if(d.nativeCap===NATIVE_CAP)startNative(c,d.pipeCap===PIPE_CAP);return;}
+        if(!ready)throw new Error('請兩端更新為 V2');
+        if(d.type==='native-ready-v1'&&mode==='legacy'){noteNativeReady(c,d);return;}
+        if(d.type==='native-off-v1'&&mode==='legacy'){nativeDisable(c,'對方使用相容模式',false);return;}
+        if(d.type==='ack'){
+            if(mode==='native'&&sliding&&d.id===sliding.id&&d.stage==='checkpoint'){acceptSlidingAck(d);return;}
+            if(pending&&mode===pending.mode&&d.id===pending.id&&d.stage===pending.stage&&d.bytes===pending.bytes){const p=pending;pending=null;clearTimeout(p.timer);p.resolve();}
+            return;
+        }
+        if(d.type==='header'){
+            guardRoute();if(incoming)throw new Error('上一個檔案尚未完成');
+            if(typeof d.id!=='string'||typeof d.filename!=='string'||!Number.isSafeInteger(d.size)||d.size<0)throw new Error('檔案資訊不合法');
+            incoming={mode,id:d.id,filename:d.filename,filetype:typeof d.filetype==='string'?d.filetype:'',size:d.size,bytes:0,parts:[],lastUI:0};
+            armIncoming(c);showProgress('recv',0,'準備接收：'+incoming.filename+' · '+fmt(incoming.size));
+            wireSend(c,{type:'ack',id:d.id,stage:'header',bytes:0},mode);return;
+        }
+        if(!incoming||mode!==incoming.mode||d.id!==incoming.id)throw new Error('檔案識別碼不符');
+        if(d.type==='chunk'){
+            // Keep all validation: never append unexpected or out-of-order bytes.
+            const invalid=(reason)=>{const detail=reason+'（'+incoming.filename+'；預期位置 '+incoming.bytes+'，收到位置 '+String(d.offset)+'，分塊 '+String(d.data?.byteLength??'未知')+' B）';log(detail);throw new Error(detail);};
+            if(mode==='native'?!(d.data instanceof Uint8Array):!(d.data instanceof ArrayBuffer))invalid('分塊資料格式錯誤');
+            const limit=mode==='native'?nativeStates.get(c).frame-FRAME_HEADER:CHUNK_SIZE;
+            if(d.data.byteLength===0||d.data.byteLength>limit)invalid('分塊大小錯誤（上限 '+limit+' B）');
+            if(d.offset!==incoming.bytes)invalid('分塊順序錯誤');
+            if(incoming.bytes+d.data.byteLength>incoming.size)invalid('分塊超出檔案長度');
+            incoming.parts.push(d.data);incoming.bytes+=d.data.byteLength;armIncoming(c);
+            const now=Date.now();if(now-incoming.lastUI>=100||incoming.bytes===incoming.size){incoming.lastUI=now;showProgress('recv',incoming.size?100*incoming.bytes/incoming.size:100,'接收中：'+incoming.filename+' · '+fmt(incoming.bytes)+' / '+fmt(incoming.size));}return;
+        }
+        if(d.type==='checkpoint'){
+            if(d.bytes!==incoming.bytes)throw new Error('分段接收長度不符');armIncoming(c);wireSend(c,{type:'ack',id:d.id,stage:'checkpoint',bytes:incoming.bytes},mode);return;
+        }
+        if(d.type==='eof'){
+            if(incoming.bytes!==incoming.size||d.bytes!==incoming.size)throw new Error('檔案長度不符');
+            const f=incoming;const blob=new Blob(f.parts,{type:f.filetype});if(blob.size!==f.size)throw new Error('檔案組合失敗');
+            const item={filename:f.filename,filetype:f.filetype,size:blob.size,blob,url:URL.createObjectURL(blob)};
+            invalidateZip();receivedFilesList.push(item);resetIncoming();f.parts.length=0;
+            displayReceivedFile(item);updateReceivedSummary();showProgress('recv',100,'接收完成：'+f.filename+' · '+fmt(f.size));
+            wireSend(c,{type:'ack',id:f.id,stage:'eof',bytes:f.size},mode);return;
+        }
+        throw new Error('未知傳輸訊息');
+    }
+    async function waitCapacity(c,profile=LEGACY_PROFILE,mode='legacy'){
+        let last=Infinity,lastProgress=performance.now();
+        while(true){assertConnection(c);const dc=mode==='native'?nativeStates.get(c)?.dc:c.dataChannel;
+            if(dc?.readyState!=='open')throw Error('資料通道已中斷');
+            const queued=dc.bufferedAmount||0,internal=mode==='native'?0:c.bufferSize||0;
+            if(queued<=profile.high&&internal===0)return;
+            const pressure=queued+internal*profile.chunk;
+            if(pressure<last){lastProgress=performance.now();last=pressure;}
+            else if(pressure>last)last=pressure;
+            if(performance.now()-lastProgress>=(mode==='native'?NATIVE_TIMEOUT:TIMEOUT))throw Error('傳輸緩衝區長時間未下降');
+            if(mode==='native')await waitBufferEvent(dc,profile.high);else await delay(10);
+        }
+    }
+    function waitBufferEvent(dc,high){return new Promise(resolve=>{
+        const low=Math.floor(high/2);dc.bufferedAmountLowThreshold=low;let timer;
+        const done=()=>{clearTimeout(timer);dc.removeEventListener('bufferedamountlow',done);dc.removeEventListener('close',done);dc.removeEventListener('error',done);resolve();};
+        dc.addEventListener('bufferedamountlow',done,{once:true});dc.addEventListener('close',done,{once:true});dc.addEventListener('error',done,{once:true});timer=setTimeout(done,250);
+        if(dc.bufferedAmount<=low||dc.readyState!=='open')done();
+    });}
+    async function transmit(c,d,profile,mode){await waitCapacity(c,profile,mode);assertConnection(c);guardRoute();wireSend(c,d,mode);}
+    async function withAck(c,d,stage,bytes,profile=LEGACY_PROFILE,mode='legacy'){
+        await waitCapacity(c,profile,mode);assertConnection(c);guardRoute();
+        return new Promise((resolve,reject)=>{
+            const p={id:d.id,stage,bytes,mode,resolve,reject,timer:null};pending=p;
+            p.timer=setTimeout(()=>{if(pending===p){pending=null;reject(new Error('等待接收確認逾時：'+stage));}},mode==='native'?NATIVE_TIMEOUT:TIMEOUT);
+            try{wireSend(c,d,mode);}catch(e){clearTimeout(p.timer);if(pending===p)pending=null;reject(e);}
+        });
+    }
+    function acceptSlidingAck(d){const w=sliding;if(!w||!Number.isSafeInteger(d.bytes)||d.bytes<=w.acked)return;
+        if(d.bytes>w.sent||!w.checkpoints.has(d.bytes))throw Error('滑動視窗接收確認位置錯誤');
+        w.acked=d.bytes;w.lastAck=performance.now();for(const n of w.checkpoints)if(n<=d.bytes)w.checkpoints.delete(n);w.onAck(d.bytes);w.wake?.();
+    }
+    async function waitSliding(c,w,limit){while(w.acked<limit){assertConnection(c);guardRoute();if(performance.now()-w.lastAck>=NATIVE_TIMEOUT)throw Error('滑動視窗接收確認逾時');await new Promise(resolve=>{let timer;const done=()=>{clearTimeout(timer);if(w.wake===done)w.wake=null;resolve();};w.wake=done;timer=setTimeout(done,250);if(w.acked>=limit)done();});}}
+    async function sendSlidingFile(c,file,id,profile,onAck){
+        const w={id,acked:0,sent:0,lastAck:performance.now(),checkpoints:new Set(),wake:null,onAck};sliding=w;
+        const n=nativeStates.get(c),dc=n.dc;
+        // Each read batch is checkpointed; the next batch is prefetched while the current one is sent.
+        const prepare=(offset)=>{if(offset>=file.size)return null;const end=Math.min(file.size,offset+READ_BATCH);return crcJob({op:'prepare',file,offset,end,chunk:profile.chunk}).then(frames=>({frames,end}),error=>({error}));};
+        let next=prepare(0);
+        try{while(next){const batch=await next;if(batch.error)throw batch.error;next=prepare(batch.end);
+                for(const frame of batch.frames){assertConnection(c);guardRoute();const length=frame.byteLength-FRAME_HEADER;
+                    await waitSliding(c,w,Math.max(0,w.sent+length-profile.window));await waitCapacity(c,profile,'native');assertConnection(c);guardRoute();
+                    if(dc.readyState!=='open'||frame.byteLength>n.frame)throw Error('原生通道中斷或封包超限');
+                    dc.send(frame);w.sent+=length;
+                }
+                // Register before sending to avoid racing an immediate ACK.
+                if(w.checkpoints.size===0)w.lastAck=performance.now();w.checkpoints.add(w.sent);
+                await transmit(c,{type:'checkpoint',id,bytes:w.sent},profile,'native');
+            }
+            await waitSliding(c,w,file.size);
+        }finally{if(sliding===w)sliding=null;w.wake?.();}
+    }
+    function updateFileList(input){if(sending)return;selectedFiles=Array.from(input.files);renderSelection();$('batchInfo').textContent='';$('speedInfo').hidden=true;$('speedInfo').textContent='';}
+    function renderSelection(){
+        const preview=$('fileListPreview'),sendBtn=$('sendBtn');preview.textContent='';
+        if(selectedFiles.length){const h=document.createElement('b');h.textContent='待傳送 '+selectedFiles.length+' 個檔案 · '+fmt(selectedFiles.reduce((a,f)=>a+f.size,0));preview.appendChild(h);
+            for(const f of selectedFiles){const row=document.createElement('div');row.textContent='✨ '+f.name+' ('+fmt(f.size)+')';preview.appendChild(row);}}
+        sendBtn.style.display=selectedFiles.length?'block':'none';sendBtn.textContent='🚀 傳送這 '+selectedFiles.length+' 個檔案';sendBtn.disabled=sending||!ready;
+        $('selectBtn').disabled=sending;$('fileInput').disabled=sending;$('cancelBtn').style.display=sending?'inline-block':'none';
+        $('reconnectBtn').disabled=sending;
+    }
+    function cancelSend(){if(!sending)return;cancelled=true;if(connection)failConnection(connection,'已停止傳送，重新連線後可重送未確認的檔案。');}
+    async function sendSelectedFiles(){
+        if(sending||!ready||!connection||!selectedFiles.length)return;
+        try{guardRoute();}catch(e){updateStatus(msg(e),'#d9534f');return;}
+        const c=connection,batch=selectedFiles.slice(),total=batch.reduce((n,f)=>n+f.size,0),started=performance.now();
+        const meter=makeSpeedMeter(started,total);let mode=null,profile=null;
+        let done=0,doneBytes=0,current=null,confirmed=0;
+        const renderSpeed=(final=false)=>{
+            const bytes=doneBytes+confirmed,m=meter.update(bytes,performance.now(),final);
+            $('batchInfo').textContent='已完成 '+done+'/'+batch.length+' · '+fmt(bytes)+' / '+fmt(total)+' · '+(total?Math.min(100,Math.floor(bytes/total*100)):Math.floor(done/batch.length*100))+'%';
+            $('speedInfo').hidden=false;
+            $('speedInfo').textContent=(final?'':'目前 '+(m.waiting?'等待確認':m.hasSample?speedText(m.current):'測量中')+' · ')+
+                '最高 '+speedText(m.peak)+' · 平均 '+speedText(m.average)+
+                (final?' · 耗時 '+etaText((performance.now()-started)/1000):' · 剩餘 '+(bytes===total&&done<batch.length?'等待完成確認':etaText(m.eta)))+
+                (mode==='native'?(profile?.pipeline?(profile.lan?' · 區網極速':' · 原生滑動視窗'):' · 原生高速'):mode==='legacy'?' · 相容模式':' · 確認通道中');
+        };
+        sending=true;cancelled=false;renderSelection();renderSpeed();
+        const ticker=setInterval(()=>renderSpeed(),500);
+        try{
+            mode=await chooseTransferMode(c);activeSendMode=mode;profile=profileFor(c,mode);log(mode==='native'?nativeLabel(c):'使用舊版相容傳輸參數');
+            for(const file of batch){
+                current=file;confirmed=0;assertConnection(c);guardRoute();const id=myId+'-'+Date.now()+'-'+(++sequence);
+                updateStatus('傳送中 ('+(done+1)+'/'+batch.length+')');showProgress('send',0,'準備：'+file.name);
+                await withAck(c,{type:'header',id,filename:file.name,filetype:file.type,size:file.size},'header',0,profile,mode);
+                let offset=0,lastUI=0;
+                if(profile.pipeline){await sendSlidingFile(c,file,id,profile,bytes=>{confirmed=bytes;const now=performance.now();if(now-lastUI>=100||bytes===file.size){lastUI=now;showProgress('send',file.size?100*bytes/file.size:100,file.name+' · 已確認 '+fmt(bytes)+' / '+fmt(file.size));renderSpeed();}});}
+                else while(offset<file.size){
+                    const windowEnd=Math.min(file.size,offset+profile.window);
+                    while(offset<windowEnd){
+                        assertConnection(c);const part=file.slice(offset,Math.min(windowEnd,offset+profile.chunk));const data=await part.arrayBuffer();
+                        await transmit(c,{type:'chunk',id,offset,data},profile,mode);offset+=data.byteLength;
+                    }
+                    await withAck(c,{type:'checkpoint',id,bytes:offset},'checkpoint',offset,profile,mode);
+                    confirmed=offset;
+                    const now=performance.now();if(now-lastUI>=100||confirmed===file.size){lastUI=now;showProgress('send',file.size?100*confirmed/file.size:100,file.name+' · 已確認 '+fmt(confirmed)+' / '+fmt(file.size));renderSpeed();}
+                }
+                await withAck(c,{type:'eof',id,bytes:file.size},'eof',file.size,profile,mode);
+                done++;doneBytes+=file.size;confirmed=0;selectedFiles.shift();showProgress('send',100,'已確認收到：'+file.name);renderSpeed();
+            }
+            renderSpeed(true);$('fileInput').value='';updateStatus('🎉 全部 '+done+' 個檔案已確認接收！','#3b8a6a');diagnostic(mode==='native'?'每個分塊均通過 CRC32 驗證，檔案長度已確認。':'每個檔案均通過接收端長度確認。');
+        }catch(e){const reason='傳送停止：'+(current?.name||'')+' · '+msg(e);if(connection===c)failConnection(c,reason);else updateStatus(reason,'#d9534f');$('batchInfo').textContent='已確認 '+done+'/'+batch.length+'；剩餘 '+selectedFiles.length+' 個可重新傳送（最後一個未確認檔案可能已收到）。';$('speedInfo').textContent='傳輸已停止，保留未完成清單。';}
+        finally{clearInterval(ticker);activeSendMode=null;sending=false;cancelled=false;renderSelection();}
+    }
+    function displayReceivedFile(item){
+        const card=document.createElement('div');card.className='file-item';item.card=card;
+        const name=document.createElement('div');name.className='file-name';name.title=item.filename;name.textContent=item.filename;
+        const icon=document.createElement('div');icon.className='file-icon';icon.textContent=item.filetype.startsWith('image/')?'🖼️':'📄';item.icon=icon;
+        const size=document.createElement('div');size.className='detail';size.textContent=fmt(item.size);
+        const a=document.createElement('a');a.className='btn-dl-single';a.href=item.url;a.download=item.filename;a.textContent='📥 點我收下';
+        const remove=document.createElement('button');remove.className='btn-select';remove.textContent='移除';remove.onclick=()=>{if(downloading)return;if(confirm('確定移除此檔案？請先確認已下載。'))removeReceived(item);};
+        card.append(name,icon,size,a,remove);$('messages').prepend(card);applyPreview(item);
+    }
+    function applyPreview(item){
+        if(item.image){item.image.remove();item.image=null;}
+        item.icon.style.display='block';
+        if($('previewToggle').checked&&/^image\/(jpeg|png|gif|webp|bmp|avif)$/i.test(item.filetype)){
+            const img=document.createElement('img');img.className='preview';img.loading='lazy';img.decoding='async';img.alt=item.filename;img.src=item.url;item.icon.after(img);item.image=img;item.icon.style.display='none';
+            img.onerror=()=>{img.remove();item.image=null;item.icon.style.display='block';};
+        }
+    }
+    function refreshPreviews(){receivedFilesList.forEach(applyPreview);}
+    function updateReceivedSummary(){const n=receivedFilesList.length;$('receivedSummary').textContent=n?'已接收 '+n+' 個 · '+fmt(receivedFilesList.reduce((a,f)=>a+f.size,0))+'（下載後可移除以釋放資源）':'尚未接收檔案';$('clearBtn').style.display=n?'inline-block':'none';$('downloadAllBtn').style.display=n?'block':'none';}
+    function removeReceived(item){invalidateZip();URL.revokeObjectURL(item.url);item.card.remove();receivedFilesList=receivedFilesList.filter(x=>x!==item);updateReceivedSummary();}
+    function clearReceived(){if(downloading||!receivedFilesList.length)return;if(!confirm('確定清空已接收的檔案？請先確認都已下載。'))return;for(const f of receivedFilesList.slice())removeReceived(f);hideProgress('recv');}
+    // ZIP STORE: preserve bytes, no external library, no recompression.
+    const crcTable=Uint32Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i&1)?0xedb88320^(i>>>1):i>>>1;return i>>>0;});
+    const ZIP_LIMIT=256*1024*1024;
+    function zipName(name,used){let n=String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim().replace(/^\.+/,'_').replace(/[. ]+$/,'')||'file';if(n.length>200)n=n.slice(0,200);const dot=n.lastIndexOf('.'),base=dot>0?n.slice(0,dot):n,ext=dot>0?n.slice(dot):'';let candidate=n,i=2;while(used.has(candidate.toLowerCase()))candidate=base+' ('+(i++)+')'+ext;used.add(candidate.toLowerCase());return candidate;}
+    function zipRecord(size){const bytes=new Uint8Array(size),v=new DataView(bytes.buffer);return {bytes,u16:(o,n)=>v.setUint16(o,n,true),u32:(o,n)=>v.setUint32(o,n,true)};}
+    async function crcBlob(blob,onProgress){let crc=0xffffffff;for(let off=0;off<blob.size;off+=1024*1024){const data=new Uint8Array(await blob.slice(off,off+1024*1024).arrayBuffer());for(let i=0;i<data.length;i++)crc=crcTable[(crc^data[i])&255]^(crc>>>8);onProgress(data.length);if(off%(8*1024*1024)===0)await delay(0);}return (crc^0xffffffff)>>>0;}
+    async function buildZip(files,onProgress){const enc=new TextEncoder(),used=new Set(),parts=[],central=[];let offset=0,centralSize=0;
+        if(files.length>65535)throw Error('ZIP 檔案數量超過格式上限');
+        for(const f of files){const name=enc.encode(zipName(f.filename,used)),size=f.blob.size;if(size>=0xffffffff||offset+size+name.length+30>=0xffffffff)throw Error('檔案超過一般 ZIP 格式上限，請單獨下載');const crc=await crcBlob(f.blob,onProgress);const now=new Date(),date=((Math.max(1980,Math.min(2107,now.getFullYear()))-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(),time=(now.getHours()<<11)|(now.getMinutes()<<5)|(now.getSeconds()>>1);
+            const l=zipRecord(30);l.u32(0,0x04034b50);l.u16(4,20);l.u16(6,0x800);l.u16(10,time);l.u16(12,date);l.u32(14,crc);l.u32(18,size);l.u32(22,size);l.u16(26,name.length);
+            const c=zipRecord(46);c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,0x800);c.u16(12,time);c.u16(14,date);c.u32(16,crc);c.u32(20,size);c.u32(24,size);c.u16(28,name.length);c.u32(42,offset);
+            parts.push(l.bytes,name,f.blob);central.push(c.bytes,name);offset+=30+name.length+size;centralSize+=46+name.length;onProgress(0);
+        }
+        if(offset+centralSize+22>=0xffffffff)throw Error('ZIP 超過格式上限，請分批下載');const e=zipRecord(22);e.u32(0,0x06054b50);e.u16(8,files.length);e.u16(10,files.length);e.u32(12,centralSize);e.u32(16,offset);return new Blob([...parts,...central,e.bytes],{type:'application/zip'});
+    }
+    function invalidateZip(){zipGeneration++;for(const url of zipUrls)URL.revokeObjectURL(url);zipUrls=[];$('zipLinks').textContent='';$('zipStatus').textContent='';}
+    async function downloadAllFiles(){
+        if(downloading||!receivedFilesList.length)return;invalidateZip();const generation=zipGeneration;downloading=true;$('downloadAllBtn').disabled=true;$('clearBtn').disabled=true;
+        const batch=receivedFilesList.slice(),groups=[];let group=[],bytes=0,done=0;const total=batch.reduce((a,f)=>a+f.size,0);
+        try{for(const f of batch){if(f.size>=0xffffffff)throw Error('單檔超過 4 GiB，請先單獨下載並移除該檔案');if(group.length&&(bytes+f.size>ZIP_LIMIT||group.length>=5000)){groups.push(group);group=[];bytes=0;}group.push(f);bytes+=f.size;}if(group.length)groups.push(group);
+            const stamp=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);let lastUI=0;
+            for(let i=0;i<groups.length;i++){const zip=await buildZip(groups[i],n=>{done+=n;if(generation!==zipGeneration)throw Error('接收清單已改變，請重新打包');if(Date.now()-lastUI>100){lastUI=Date.now();$('zipStatus').textContent='打包中 '+Math.floor(total?100*done/total:100)+'%（'+(i+1)+'/'+groups.length+' 包）';}});if(generation!==zipGeneration)throw Error('接收清單已改變，請重新打包');const url=URL.createObjectURL(zip);zipUrls.push(url);const a=document.createElement('a');a.className='btn-dl-single';a.href=url;a.download='P2P_'+stamp+(groups.length>1?'_part'+(i+1):'')+'.zip';a.textContent='📥 下載 ZIP '+(groups.length>1?(i+1)+'/'+groups.length+' · ':'')+groups[i].length+' 個檔案 · '+fmt(zip.size);$('zipLinks').appendChild(a);}
+            $('zipStatus').textContent='打包完成！請直接點下方下載連結（手機可能另顯示儲存確認）。'+(groups.length>1?' 大量檔案已分包，請逐包點擊。':'');
+        }catch(e){invalidateZip();$('zipStatus').textContent='打包未完成：'+msg(e)+'。仍可單獨下載原始檔案。';}
+        finally{downloading=false;$('downloadAllBtn').disabled=false;$('clearBtn').disabled=false;}
+    }
+    window.addEventListener('beforeunload',e=>{if(sending||incoming||receivedFilesList.length){e.preventDefault();e.returnValue='';}});
+    window.addEventListener('online',()=>{log('網路已恢復');if(peer?.disconnected){signalAttempts=0;scheduleSignalReconnect();}else if(!ready&&!connection&&targetPeerId&&exhausted&&!paused)reconnect();});
+    window.addEventListener('offline',()=>log('瀏覽器回報離線'));
+    initPeer();
+    </script>
+</body>
+</html>
