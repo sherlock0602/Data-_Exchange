@@ -5,13 +5,13 @@
 *{box-sizing:border-box}body{background:#f1f5f2;color:#183c36;margin:0;font:16px/1.6 system-ui,sans-serif}main{max-width:900px;margin:auto;padding:24px 15px}header,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;font-weight:750;letter-spacing:1px}header span{font-size:13px;background:#d8eee3;padding:5px 12px;border-radius:20px}section{margin:16px 0;background:white;padding:clamp(14px,3vw,26px);border-radius:22px;border:1px solid #d9e5df}h1{font-size:clamp(24px,4vw,34px);margin:0}p,small{color:#506962}button,input{font:inherit;border:none;border-radius:13px;padding:13px 17px}button{cursor:pointer;font-weight:650;background:#066753;color:white}button:disabled{opacity:.4;cursor:default}input{min-width:0;flex:1;background:#f0f6f3}.light{background:#e3f0eb;color:#155343}.end{background:#ffebe8;color:#a33c31}#notice{color:#a43c26;font-weight:bold}video{background:#102624;width:100%;max-height:68vh;border-radius:15px;display:block;margin:14px 0}video[hidden],[hidden]{display:none!important}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:16px 0}.stats div{padding:13px;background:#eff6f2;border-radius:13px;font-size:14px}.stats b{font-size:18px;display:block}pre{white-space:pre-wrap;overflow:auto;height:156px;font:14px/1.75 monospace;color:#c9ebdc;background:#112f29;padding:16px;border-radius:14px}summary{cursor:pointer;font-weight:bold}#invite{margin:14px 0}
 </style>
 <main>
-<header>🌱 Sprout Share <span id="role">V1.0</span></header>
+<header>🌱 Sprout Share <span id="role">V1.1</span></header>
 <section>
 <h1 id="title">先通話，再分享螢幕</h1>
-<p id="tip">請用 iPad 的 Safari 建立通話，再把專屬連結傳給另一台裝置。雙方都要允許使用麥克風。</p>
-<div class="row"><button id="start">建立通話</button><button id="mic" class="light" hidden>靜音</button><button id="end" class="end" hidden>結束通話</button></div>
+<p id="tip">請用 iPad 的 Safari 建立通話，再把專屬連結傳給另一台裝置。你需要允許麥克風，對方可選擇只聽。</p>
+<div class="row"><button id="start">建立通話</button><button class="light" id="watch" hidden>只看畫面、聽聲音</button><button id="mic" class="light" hidden>靜音</button><button id="end" class="end" hidden>結束通話</button></div>
 <div id="invite" hidden><div class="row"><input readonly id="link" aria-label="邀請連結"><button id="copy">複製連結</button></div><small>僅傳給指定對象。第一位使用連結加入的人會聽見你的聲音，請先確認身分再分享。</small></div>
-<p id="state" role="status">尚未連線</p><div id="notice" role="alert"></div>
+<p id="help" hidden role="status"></p><p id="state" role="status">尚未連線</p><div id="notice" role="alert"></div>
 <div class="row"><button id="share" hidden disabled>開始分享螢幕</button><button id="listen" hidden>點此播放對方聲音</button></div>
 <audio autoplay id="audio"></audio><video muted autoplay playsinline controls id="video" hidden></video>
 <div class="stats"><div>影音連線<b id="net">待連線</b></div><div>對方音訊封包<b id="sound">—</b></div><div id="label">接收影格率<b id="fps">—</b></div><div>螢幕擷取<b id="capture">尚未開始</b></div></div>
@@ -31,17 +31,38 @@ function state(s){put('state',s);log(s)}
 function warn(e){let s=typeof e==='string'?e:(e.type||e.name)+' '+e.message;put('notice',s);log(s)}
 function send(data){if(channel?.open&&!done)channel.send(data)}
 function capture(s){put('capture',s);log('螢幕 '+s);if(host)send({status:s})}
-put('role',host?'分享端 · 1.0':'接收端 · 1.0');
+put('role',host?'分享端 · 1.1':'接收端 · 1.1');
 if(host){$('label').firstChild.nodeValue='傳送影格率';$('share').hidden=false}
-else{put('title','加入一對一通話');put('start','加入通話');put('tip','允許麥克風後先確認雙方聲音。對方開始分享時，畫面會出現在這裡。');put('check','請保持這頁在前景，觀察碼錶是否持續跳動，並回應對方的說話聲。');$('video').hidden=false}
+else{put('title','加入一對一通話');$('watch').hidden=false;put('start','開麥加入');put('tip','要雙向通話，請用 Chrome 或 Safari 開啟完整邀請連結。若麥克風無法使用，仍可收看並聽到對方。');put('check','請保持這頁在前景，觀察碼錶是否持續跳動，並回應對方的說話聲。');$('video').hidden=false}
 async function copy(s,button){try{await navigator.clipboard.writeText(s);const old=button.textContent;button.textContent='已複製';setTimeout(()=>button.textContent=old,1800)}catch{prompt('請手動複製',s)}}
 $('copy').onclick=()=>copy($('link').value,$('copy'));
 $('report').onclick=()=>copy($('log').textContent,$('report'));
-$('mic').onclick=()=>{let t=mic.getAudioTracks()[0];t.enabled=!t.enabled;put('mic',t.enabled?'靜音':'開啟麥克風');log(t.enabled?'麥克風開啟':'麥克風靜音')};
+let uplink;
+const requestMic=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
+function micHelp(e){
+ log('麥克風 '+e.name);
+ $('help').hidden=false;
+ put('help','目前只收看，對方聽不到你。請允許瀏覽器使用麥克風後按「開啟麥克風」。若在通訊軟體內，請用 Chrome 或 Safari 開啟新邀請。');
+ put('mic','開啟麥克風')
+}
+$('mic').onclick=async()=>{
+ if(!mic){
+ $('mic').disabled=true;
+ let stream;
+ try{
+ stream=await requestMic();
+ if(done){stream.getTracks().forEach(t=>t.stop());return}
+ await uplink.replaceTrack(stream.getAudioTracks()[0]);
+ mic=stream;$('help').hidden=true;put('mic','靜音');log('已加入麥克風');send({event:'麥克風已接通'})
+ }catch(e){stream?.getTracks().forEach(t=>t.stop());if(!done)micHelp(e)}
+ finally{$('mic').disabled=false}
+ return
+ }
+ let t=mic.getAudioTracks()[0];t.enabled=!t.enabled;put('mic',t.enabled?'靜音':'開啟麥克風');log(t.enabled?'麥克風開啟':'麥克風靜音')};
 function finish(reason){
  if(done)return;done=true;clearInterval(timer);screenTrack?.stop();mic?.getTracks().forEach(t=>t.stop());pc?.close();peer?.destroy();
  for(let id of ['audio','video'])$(id).srcObject=null;
- for(let id of ['mic','end','invite','listen','share'])$(id).hidden=true;
+ for(let id of ['mic','end','help','watch','invite','listen','share'])$(id).hidden=true;
  $('start').hidden=false;$('start').disabled=false;put('start','重新開始');$('start').onclick=()=>location.reload();put('net','已結束');put('capture','已停止');put('sound','—');put('fps','—');state(reason)
 }
 $('end').onclick=()=>{send({bye:true});finish('通話已結束')};
@@ -72,7 +93,13 @@ async function signal(m){
  if(m.ice){if(pc.remoteDescription)await pc.addIceCandidate(m.ice);else queue.push(m.ice);return}
  if(m.sdp&&m.sdp.type===(host?'answer':'offer')){
  await pc.setRemoteDescription(m.sdp);
- if(!host){pc.addTrack(mic.getAudioTracks()[0],mic);await pc.setLocalDescription(await pc.createAnswer());send({sdp:pc.localDescription.toJSON()})}
+ if(!host){
+ if(mic)pc.addTrack(mic.getAudioTracks()[0],mic);
+ else{
+ const audio=pc.getTransceivers().find(t=>t.receiver.track.kind==='audio');
+ audio.direction='sendrecv';uplink=audio.sender;
+ }
+ await pc.setLocalDescription(await pc.createAnswer());send({sdp:pc.localDescription.toJSON()});if(!mic){$('mic').disabled=false;send({event:'以只收看模式加入'})}}
  for(let c of queue)await pc.addIceCandidate(c);queue=[]
  }
 }
@@ -88,15 +115,25 @@ function bind(c){
  }catch(e){warn(e);finish('連線建立失敗')}
  })
 }
-$('start').onclick=async()=>{
- $('start').disabled=true;
+$('watch').onclick=()=>join(true);
+$('start').onclick=()=>join(false);
+async function join(watch){
+ $('watch').hidden=true;$('start').disabled=true;
  try{
  if(!host&&!/^[a-zA-Z0-9_-]{1,100}$/.test(room))throw Error('連結無效');
  if(!window.isSecureContext)throw Error('請用 HTTPS 網址開啟');
  if(!window.Peer)throw Error('PeerJS 載入失敗，請檢查網路');
  if(host&&!navigator.mediaDevices?.getDisplayMedia)throw Error('此瀏覽器未提供螢幕擷取，請用 Safari 開啟');
+ if(!watch){
  state('正在取得麥克風權限…');
- mic=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true},video:false});
+ try{mic=await requestMic()}catch(e){
+ if(host)throw Error('分享端需要麥克風，請在 Safari 允許此網站使用麥克風。'+e.name);
+ micHelp(e)
+ }
+ }else{
+ $('help').hidden=false;put('help','目前只收看，對方聽不到你。');put('mic','開啟麥克風')
+ }
+ $('mic').disabled=!mic;
  $('start').hidden=true;$('mic').hidden=$('end').hidden=false;
  state('正在連接配對服務…');
  peer=new Peer({config});
@@ -104,7 +141,7 @@ $('start').onclick=async()=>{
  peer.on('connection',c=>{if(!host||channel){c.on('open',()=>c.close());return}bind(c)});
  peer.on('call',c=>c.close());
  peer.on('open',id=>{
- if(host){if(channel)return;$('link').value=location.href.split('#')[0]+'#'+id;$('invite').hidden=false;state('等待對方加入，請傳送上方連結。')}
+ if(host){if(channel)return;$('link').value=location.href.split(/[?#]/)[0]+'?v=1.1#'+id;$('invite').hidden=false;state('等待對方加入，請傳送上方連結。')}
  else{state('正在加入…');bind(peer.connect(room,{reliable:true}))}
  });
  setTimeout(()=>{if(!done&&!channel?.open&&(!host||!peer.open))warn('配對尚未成功，請檢查網路及邀請連結。')},20000)
