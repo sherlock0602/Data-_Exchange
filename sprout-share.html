@@ -34,7 +34,7 @@ h1{font-size:clamp(25px,4vw,38px);line-height:1.3;letter-spacing:.02em;margin:10
 #stage #invite small{display:block}
 #stage #gate{max-width:400px}
 @media(max-height:760px){#stage:has(#entry:not([hidden])) #art{display:none}}
-#view.zoomed{cursor:grab}#view.zoomed:active{cursor:grabbing}.live.quiet #view{cursor:none}
+#view.zoomed{cursor:grab}#view.zoomed:active{cursor:grabbing}.live.quiet #view{cursor:none}#share.asked{outline:3px solid #f9bc49;outline-offset:3px}
 @media(min-width:1000px) and (hover:hover){main:has(#stage.live){max-width:1760px;padding-inline:2%}#stage.live:not(.expanded){height:calc(100dvh - 130px)}}
 </style>
 <main><header><svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="13" fill="#0e5147"/><path d="M20 31Q21 15 30 11M20 27L12 17" stroke="#c5f9ac" stroke-width="2.5"/><path d="M20 22Q17 9 33 8Q33 21 20 22" fill="#bafa8f"/><path d="M19 24Q7 24 7 13Q19 13 19 24" fill="#6bdfc1"/></svg>Sprout Share<small id="role"></small></header>
@@ -57,7 +57,7 @@ h1{font-size:clamp(25px,4vw,38px);line-height:1.3;letter-spacing:.02em;margin:10
 <div id="invite" hidden><small>本次房號</small><b id="roomNo"></b><div id="qr"></div><p id="how">電腦開啟下方連結，手機或平板可直接掃碼</p><input readonly id="link" aria-label="邀請網址"><div class="row" id="linkRow"><button id="copy">複製連結</button><button id="native" hidden>傳送邀請</button></div><small>房號不是密碼。你同意加入後，雙方才會接通。</small></div>
 <div id="messages"><p id="state" role="status">請允許麥克風權限，無須開啟相機。</p><p id="help" hidden></p><div id="notice" role="alert"></div></div>
 <div class="tools" id="tools" hidden><button id="minus" aria-label="縮小">−</button><button id="reset">100%</button><button id="plus" aria-label="放大">＋</button><button id="full">全螢幕</button></div>
-<div class="bar"><button id="start">建立通話</button><button id="watch" hidden>只看畫面、聽聲音</button><button id="share" hidden disabled>開始分享螢幕</button><button id="mic" hidden>靜音</button><button id="speaker" hidden>關閉喇叭</button><button id="listen" hidden>播放聲音</button><button id="play" hidden>播放畫面</button><button id="end" hidden>結束通話</button></div>
+<div class="bar"><button id="start">建立通話</button><button id="watch" hidden>只看畫面、聽聲音</button><button id="share" hidden disabled>開始分享螢幕</button><button id="ask" hidden>請對方分享</button><button id="mic" hidden>靜音</button><button id="speaker" hidden>關閉喇叭</button><button id="listen" hidden>播放聲音</button><button id="play" hidden>播放畫面</button><button id="end" hidden>結束通話</button></div>
 <audio autoplay id="audio"></audio></section>
 <p id="hint">分享前建議開啟勿擾模式，避免私人通知出現在畫面上。</p>
 <section class="panel" id="settings"><div class="row"><strong>我的分享設定</strong><label>畫質<select id="quality"><option value="0">自動調整</option><option value="720">720p</option><option value="1080">1080p</option><option value="native">原始解析度</option></select></label><label>流暢度<select id="rate"><option value="15">15 fps</option><option value="30">30 fps</option></select></label></div><small id="actual">可在分享中切換。實際畫質依裝置及網路而定。</small></section>
@@ -69,14 +69,14 @@ h1{font-size:clamp(25px,4vw,38px);line-height:1.3;letter-spacing:.02em;margin:10
 
 'use strict';
 const $=id=>document.getElementById(id),put=(id,v)=>$(id).textContent=v;
-const prefix='sproutshare-tw-14-', [direct,token]=location.hash.slice(1).split('~');
+const prefix='sproutshare-tw-15-', [direct,token]=location.hash.slice(1).split('~');
 let host=!direct,room=direct,code=direct.startsWith(prefix)?direct.slice(prefix.length):'',pending=null,requestTimer,joining=false;
 const ticket=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
 const config={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 const canShare=!!navigator.mediaDevices?.getDisplayMedia,mouse=matchMedia('(hover:hover) and (pointer:fine)').matches;
 const quietHint='分享前建議開啟勿擾模式，避免私人通知出現在畫面上。';
 const viewHint=mouse?'按住 Ctrl（Mac 為 ⌘）再滾動滾輪可縮放，放大後可拖曳。雙擊畫面或按 F 切換全螢幕，按 0 還原大小。':'輕點畫面顯示控制列，雙指放大後可拖曳。點百分比還原大小。';
-let localStatus='',remoteStatus='',sharedBefore=false;
+let localStatus='',remoteStatus='',sharedBefore=false,taking=false,peerCan=false,asked=false,askTimer;
 const remoteOn=()=>remoteStatus==='分享中'||remoteStatus==='暫停供應畫面';
 let peer,channel,pc,mic,screenTrack,sender,done=false,busy=false,timer,queue=[],chain=Promise.resolve(),previous={},lastFrame=0,lastAudio=0,samples=0;
 const log=s=>{let el=$('log');el.textContent=(el.textContent+new Date().toLocaleTimeString('zh-TW',{hour12:false})+'  '+s+'\n').split('\n').slice(-120).join('\n');el.scrollTop=el.scrollHeight};
@@ -86,18 +86,31 @@ function send(data){if(channel?.open&&!done)channel.send(data)}
 function capture(s){localStatus=s;log('螢幕 '+s);send({status:s});refresh()}
 function remote(s){
  remoteStatus=s;log('對方螢幕 '+s);
- // 兩邊同時按下分享時，以房主為準
- if(screenTrack&&remoteOn()&&!host)stopScreen('改看對方分享');
+ if(!remoteOn())taking=false;
+ // 兩邊同時按下分享時，以房主為準；換邊途中則等對方停止
+ if(screenTrack&&remoteOn()&&!host&&!taking)stopScreen('改看對方分享');
+ if(!remoteOn())setAsked(false);
  refresh()
 }
+function setAsked(on){
+ clearTimeout(askTimer);
+ if(asked&&!on)put('notice','');
+ asked=on;$('share').classList.toggle('asked',on);
+ if(on){put('notice','對方想看你的螢幕，按「換我分享」即可換邊。');askTimer=setTimeout(()=>setAsked(false),30000)}
+ controls()
+}
+$('ask').onclick=()=>{
+ send({ask:true});log('已請對方分享');$('ask').disabled=true;put('ask','已通知對方');
+ setTimeout(()=>{$('ask').disabled=false;put('ask','請對方分享')},5000)
+};
 function refresh(){
  if(done)return;
  const mine=!!screenTrack,theirs=remoteOn()&&!mine,b=$('share');
  showLive(theirs&&remoteStatus==='分享中');
- b.hidden=!canShare||!since||theirs;
+ b.hidden=!canShare||!since;$('ask').hidden=!mine||!peerCan;
  b.disabled=busy||(!mine&&pc?.connectionState!=='connected');
  b.classList.toggle('stop',mine);
- put('share',mine?'停止分享':sharedBefore?'重新分享螢幕':'開始分享螢幕');
+ put('share',mine?'停止分享':theirs?'換我分享':sharedBefore?'重新分享螢幕':'開始分享螢幕');
  $('settings').hidden=!canShare||theirs;
  put('hint',theirs?viewHint:quietHint);
  $('label').firstChild.nodeValue=mine?'傳送影格率':'接收影格率';
@@ -125,7 +138,7 @@ function zoomAt(z,px=0,py=0){z=Math.min(5,Math.max(1,z));x=px-(px-x)*z/zoom;y=py
 function reset(){zoom=1;x=y=0;render()}
 function controls(){
  clearTimeout(hideTimer);stage.classList.remove('quiet');
- if(stage.classList.contains('live')&&$('listen').hidden&&$('play').hidden)hideTimer=setTimeout(()=>{if(mouse&&stage.querySelector('.bar:hover,.tools:hover'))return controls();if(!stage.matches(':focus-within')||!stage.matches(':has(:focus-visible)'))stage.classList.add('quiet')},3800)
+ if(stage.classList.contains('live')&&$('listen').hidden&&$('play').hidden&&!asked)hideTimer=setTimeout(()=>{if(mouse&&stage.querySelector('.bar:hover,.tools:hover'))return controls();if(!stage.matches(':focus-within')||!stage.matches(':has(:focus-visible)'))stage.classList.add('quiet')},3800)
 }
 function fullUI(){
  const on=manual||!!document.fullscreenElement;
@@ -171,7 +184,7 @@ view.onpointermove=e=>{
  if(old){let p=pair(),z=Math.max(1,Math.min(5,zoom*p.d/old.d));x=p.x-(old.x-x)*z/zoom;y=p.y-(old.y-y)*z/zoom;zoom=z}
  else{x+=dx;y+=dy}render()
 };
-view.onpointerup=e=>{if(points.delete(e.pointerId)&&!drag){if(stage.classList.contains('quiet'))controls();else stage.classList.add('quiet')}};
+view.onpointerup=e=>{if(points.delete(e.pointerId)&&!drag){if(stage.classList.contains('quiet'))controls();else if(!asked)stage.classList.add('quiet')}};
 view.onpointercancel=view.onlostpointercapture=e=>points.delete(e.pointerId);
 stage.addEventListener('click',e=>{if(e.target.closest('button'))controls()});
 stage.onfocusin=controls;
@@ -186,7 +199,7 @@ function showLive(on){
  view.hidden=$('tools').hidden=!on;
  stage.classList.toggle('live',on);
  if(!on){vid.pause();leave();$('play').hidden=true;points.clear();reset()}
- else{lastFrame=0;if(!mic)put('help','只收看中 · 點「開啟麥克風」即可說話');playVideo();controls()}
+ else{lastFrame=0;if(!mic)put('help','麥克風未開啟 · 點「開啟麥克風」即可說話');playVideo();controls()}
 }
 function inviteUI(){
  $('intro').hidden=true;
@@ -226,7 +239,7 @@ $('quality').onchange=$('rate').onchange=tune;
 
 function mode(create){
  host=create;
- put('role',(host?'房主':'加入者')+' · 1.4');
+ put('role',(host?'房主':'加入者')+' · 1.5');
  $('entry').hidden=!!direct;
  $('createMode').setAttribute('aria-pressed',String(host));$('joinMode').setAttribute('aria-pressed',String(!host));
  $('settings').hidden=true;$('watch').hidden=false;put('watch',host?'不開麥克風，直接建立':'只看畫面、聽聲音');
@@ -295,11 +308,11 @@ $('mic').onclick=async()=>{
  }
  let t=mic.getAudioTracks()[0];t.enabled=!t.enabled;put('mic',t.enabled?'靜音':'開啟麥克風');log(t.enabled?'麥克風開啟':'麥克風靜音')};
 function finish(reason){
- if(done)return;done=true;clearInterval(timer);clearTimeout(requestTimer);$('gate').hidden=true;pending=null;showLive(false);stage.classList.remove('connected');$('intro').hidden=false;
+ if(done)return;done=true;clearInterval(timer);clearTimeout(requestTimer);clearTimeout(askTimer);$('gate').hidden=true;pending=null;showLive(false);stage.classList.remove('connected');$('intro').hidden=false;
  put('title',since?'通話已結束':'未接通');put('tip','回到首頁即可建立或加入房間。');
  $('speaker').hidden=$('play').hidden=true;screenTrack?.stop();mic?.getTracks().forEach(t=>t.stop());pc?.close();peer?.destroy();
  for(let id of ['audio','video'])$(id).srcObject=null;
- for(let id of ['mic','end','help','watch','invite','listen','share'])$(id).hidden=true;
+ for(let id of ['mic','end','help','watch','invite','listen','share','ask'])$(id).hidden=true;
  $('start').hidden=false;$('start').disabled=false;put('start','回到首頁');$('start').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);location.reload()};put('net','已結束');put('capture','已停止');put('sound','—');put('fps','—');state(reason)
 }
 $('end').onclick=()=>{send({bye:true});finish('通話已結束')};
@@ -331,6 +344,9 @@ async function signal(m){
  if(!host&&m.denied)return finish(({busy:'房間目前已滿或有其他人等待確認。',expired:'邀請已過期，請索取新連結。',timeout:'房主未在時間內確認。',no:'房主拒絕了這次加入。'})[m.denied]||'無法加入');
  if(m.bye)return finish('對方已結束通話');
  if(typeof m.status==='string'){remote(m.status.slice(0,35));return}
+ if(typeof m.can==='boolean'){peerCan=m.can;refresh();return}
+ if(m.take){if(screenTrack)await stopScreen('改看對方分享');return}
+ if(m.ask){if(canShare&&remoteOn()&&!screenTrack)setAsked(true);return}
  if(typeof m.event==='string'){log('對方 '+m.event.slice(0,70));return}
  if(m.ice){if(pc.remoteDescription)await pc.addIceCandidate(m.ice);else queue.push(m.ice);return}
  if(m.sdp&&m.sdp.type===(host?'answer':'offer')){
@@ -339,7 +355,7 @@ async function signal(m){
  const of=k=>pc.getTransceivers().find(t=>t.receiver.track.kind===k),a=of('audio'),v=of('video');
  a.direction=v.direction='sendrecv';uplink=a.sender;sender=v.sender;
  if(mic)await uplink.replaceTrack(mic.getAudioTracks()[0]);
- await pc.setLocalDescription(await pc.createAnswer());send({sdp:pc.localDescription.toJSON()});$('mic').disabled=false;if(!mic)send({event:'未開麥克風加入'})}
+ await pc.setLocalDescription(await pc.createAnswer());send({sdp:pc.localDescription.toJSON()});send({can:canShare});$('mic').disabled=false;if(!mic)send({event:'未開麥克風加入'})}
  for(let c of queue)await pc.addIceCandidate(c);queue=[]
  }
 }
@@ -351,7 +367,7 @@ function bind(c){
  if(done)return;
  try{$('invite').hidden=true;$('intro').hidden=false;stage.classList.add('wait');put('title','正在連線');put('tip','');state('已配對，正在建立連線…');makePC();
  if(host){uplink=pc.addTransceiver(mic?mic.getAudioTracks()[0]:'audio',{direction:'sendrecv'}).sender;sender=pc.addTransceiver('video',{direction:'sendrecv'}).sender;$('mic').disabled=false;
- await pc.setLocalDescription(await pc.createOffer());send({sdp:pc.localDescription.toJSON()})}
+ await pc.setLocalDescription(await pc.createOffer());send({sdp:pc.localDescription.toJSON()});send({can:canShare})}
  if(!host&&code){put('title','確認碼 '+shortID(peer.id));put('tip','請讓房主核對這組確認碼。');state('等待房主允許加入…')}
  }catch(e){warn(e);finish('連線建立失敗')}
  };
@@ -394,7 +410,7 @@ async function join(watch){
  peer.on('connection',receive);
  peer.on('call',c=>c.close());
  peer.on('open',id=>{
- if(channel||pending||done)return; if(host){put('roomNo',code);$('link').value=location.href.split(/[?#]/)[0]+'?v=1.4#'+id+'~'+ticket;$('invite').hidden=false;inviteUI();state('等待對方加入…')}
+ if(channel||pending||done)return; if(host){put('roomNo',code);$('link').value=location.href.split(/[?#]/)[0]+'?v=1.5#'+id+'~'+ticket;$('invite').hidden=false;inviteUI();state('等待對方加入…')}
  else{state('正在加入…');bind(peer.connect(room,{reliable:true,metadata:{ticket:token||''}}))}
  });
  setTimeout(()=>{if(!done&&!channel?.open&&(!host||!peer.open))warn('配對尚未成功，請檢查網路及邀請連結。')},20000)
@@ -410,12 +426,13 @@ function shareError(e){
  put('notice',/system/i.test(e.message)?'系統未允許瀏覽器擷取螢幕。Mac 請到「系統設定 → 隱私權與安全性」允許瀏覽器錄製螢幕，再重新開啟瀏覽器。':'尚未分享：你取消了選擇，或瀏覽器未允許擷取螢幕。')
 }
 $('share').onclick=async()=>{
- if(busy||done)return;busy=true;$('share').disabled=true;put('notice','');
+ if(busy||done)return;busy=true;$('share').disabled=true;setAsked(false);put('notice','');const swap=remoteOn()&&!screenTrack;
  try{
  if(screenTrack)return await stopScreen('手動停止');
  const stream=await navigator.mediaDevices.getDisplayMedia({video:limits(),audio:false,selfBrowserSurface:'exclude',surfaceSwitching:'include'});
  const t=stream.getVideoTracks()[0];if(done){t.stop();return}
- if(remoteOn()){t.stop();log('對方已先開始分享');return}
+ if(remoteOn()&&!swap){t.stop();put('notice','對方剛開始分享了。要換邊請按「換我分享」。');return}
+ if(remoteOn()){taking=true;send({take:true});log('換邊：改由我分享')}
  screenTrack=t;sharedBefore=true;lastFrame=0;
  t.onended=()=>{if(screenTrack===t&&!done)stopScreen('系統結束擷取')};
  t.onmute=()=>{if(screenTrack===t&&!done)capture('暫停供應畫面')};
@@ -457,6 +474,6 @@ async function stats(){
  if(++samples%3===0)log('音訊 '+audio+' · 畫面 '+video+' · '+$('capture').textContent)
  }catch(e){if(!done)warn(e)}
 }
-log('Sprout Share 1.4 就緒');
+log('Sprout Share 1.5 就緒');
 </script></html>
 
