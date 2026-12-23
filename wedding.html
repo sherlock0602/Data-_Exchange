@@ -3,11 +3,36 @@
 *{box-sizing:border-box}body{margin:0;color:#442f36;background:#f9f5ef;font:15px system-ui,"Microsoft JhengHei",sans-serif}button,input,select{font:inherit;color:inherit;border:1px solid #e5d7ce;border-radius:10px;background:#fffdfa;padding:9px;min-height:40px}button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.42}button:hover,.hit{background:#f5e4db}.main,.active{background:#843849;color:white;border-color:transparent}.main:hover{background:#662c39}header,.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}header{padding:14px 2%;background:#fffcf8;border-bottom:1px solid #e6dace;justify-content:space-between}h1,h2{font-family:serif;margin:0;color:#813749;font-weight:600}h1{font-size:26px;letter-spacing:3px}small,#status{color:#826c62;font-size:13px}main{display:grid;grid-template-columns:320px 1fr;height:calc(100dvh - var(--head,85px))}aside,article{min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain}aside{display:flex;flex-direction:column;background:#fffcf8;border-right:1px solid #ebdfd4;padding:14px;gap:10px}#list{overflow:auto;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:8px;padding:3px 12px 50px 2px;flex:1}.card{border:1px solid #ebded5;border-radius:12px;background:white;padding:9px 6px;position:relative;text-align:left;box-shadow:0 3px 7px #67483608;min-height:70px}.card b{display:block;margin:0 0 5px;font-size:16px}.card em{float:right;font-style:normal;color:#86394b;font-size:13px;background:#f7e8e7;padding:2px 5px;border-radius:6px}.card small{font-size:12px}.tag{color:#986215}.grip{color:#bc9f87;margin-right:3px}#list .card,.occupied{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}article{padding:0 16px 70px;background:radial-gradient(ellipse at top,#f5e6df,transparent 55%)}nav{position:sticky;top:0;background:#faf5efed;z-index:4;padding:10px 0;backdrop-filter:blur(10px)}.stage{text-align:center;color:#86603c;letter-spacing:6px;font:16px serif;padding:12px;margin:5px auto 15px;background:linear-gradient(90deg,transparent,#ebdbc2,transparent);max-width:500px}#tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}.table{background:#fffdf9;border:1px solid #eadbd0;border-radius:22px;box-shadow:0 6px 20px #63453008;padding:8px;break-inside:avoid}.round{position:relative;aspect-ratio:1.12;max-width:470px;margin:auto;container-type:inline-size}.cloth{position:absolute;inset:10% 14%;border-radius:100%;background:radial-gradient(circle,#fffdf8 30%,#fbf2e4 68%,#eacfaa);border:4px double #d4ac73;box-shadow:0 8px 14px #835f3b20,inset 0 0 0 7px #fff9ef;display:grid;place-content:center;justify-items:center}.cloth strong{font:600 6cqw serif;color:#80384a;max-width:40cqw;overflow-wrap:anywhere}.cloth small{font:4cqw Georgia;color:#906647;margin:4px}.cloth button{background:transparent;border:0;min-height:30px;padding:3px;font-size:13px}.seat{position:absolute;transform:translate(-50%,-50%);width:21%;padding:2px;min-height:12cqw;border-radius:12px;border:1px dashed #d6bda0;color:#a78769;font:4cqw system-ui;background:#fffcf7;line-height:1.2}.occupied{background:#fae5e4;color:#652f40;border:1px solid #e6b8b8;font-weight:600}.male{background:#e1eeea;color:#315f57;border-color:#b5d2ca}.both{background:#f9ebce;color:#845d26;border-color:#ddc59b}.seat{overflow-wrap:anywhere}.seat span{display:block;font-size:3.2cqw;font-weight:400}.foot{text-align:center;font-size:13px;color:#97662d;min-height:20px}.chosen,.hit{outline:3px solid #b07837!important;outline-offset:1px}.ghost{position:fixed;z-index:20;pointer-events:none;background:#803849;color:white;border-radius:13px;padding:12px;transform:translate(-50%,-125%);box-shadow:0 5px 20px #40232e44}#toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:30;background:#50313e;color:white;padding:11px 20px;border-radius:16px;pointer-events:none;width:max-content;max-width:95%}dialog{border:0;border-radius:20px;padding:24px;max-width:min(92vw,410px);color:inherit}dialog::backdrop{background:#27161e66}dialog input,dialog select{width:100%;margin:6px 0}dialog button{margin:5px 4px 0 0}#locked{margin:20vh auto;text-align:center;padding:20px}#locked input{max-width:65%}[hidden]{display:none!important}#stats{font-weight:600;color:#843849}#filter{min-width:0;flex:1;width:80px}#list p{grid-column:1/-1}
 @media(max-width:800px){header{padding:6px 10px;gap:4px}h1{font-size:19px;letter-spacing:1px}header button,nav button,aside .row button,select{font-size:14px;padding:6px;min-height:34px}main{display:flex;flex-direction:column}aside{height:clamp(165px,30dvh,240px);padding:7px;gap:5px;flex-shrink:0;border-bottom:1px solid #ddc8bb}#list{grid-template-columns:repeat(auto-fill,minmax(103px,1fr));gap:6px;padding-bottom:25px}.card{min-height:60px;padding:5px}.card b{font-size:15px}.card small{font-size:11px}article{padding:0 7px 60px;flex:1}nav{gap:4px;padding:6px 0}.stage{margin:0 auto 6px;padding:5px}#hint{display:none}#filter{min-height:34px;padding:5px}#status{font-size:11px}}
 @media print{@page{size:A4 portrait;margin:10mm}body,main,article{height:auto;overflow:visible;display:block;background:white;padding:0}*{print-color-adjust:exact}aside,nav,header .row,#status,.cloth button,#toast{display:none}#tables{grid-template-columns:1fr 1fr;gap:3mm}.table{padding:0}.round{aspect-ratio:1.16}.seat{color:black}.stage{margin:0;padding:4px}header{padding:5px}.chosen{outline:0!important}}
+body{overflow:hidden}#locked{margin:12vh auto}#hall{padding:0;position:relative;overflow:hidden;background:#f8f3eb;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#view{position:absolute;inset:0;overflow:hidden;background-image:radial-gradient(#cfbdac 1px,transparent 1px);cursor:grab}
+#world{position:absolute;left:0;top:0;transform-origin:0 0}
+#tables{display:block}.table,.stage{position:absolute;margin:0;touch-action:none;cursor:grab}
+.table{width:420px;height:400px;border:0;padding:0;background:transparent;box-shadow:none;pointer-events:none}
+.cloth,.seat,.foot{pointer-events:auto}
+.cloth{background:radial-gradient(circle,#fffdfb 28%,#fff4e5 68%,#dbb981);box-shadow:0 12px 30px #77472429,inset 0 0 0 7px #fffaf0}
+.cloth strong{font-size:7cqw}.cloth small{font-size:5cqw}.cloth button{font-size:16px;color:#834558}
+.seat{font-weight:500;box-shadow:0 3px 8px #7c5a421f;font-size:4.5cqw;color:#977655;border-radius:20px}
+.occupied{color:#643741;font-weight:700;border-style:solid}.male{color:#21534f}.both{color:#875618}.foot{font-size:17px;font-weight:600}
+.stage{background:linear-gradient(110deg,#773144,#a24c5c,#773144);border:5px double #f0d59e;box-shadow:0 8px 18px #75304029;border-radius:12px 12px 60px 60px;width:460px;height:84px;max-width:none;font:600 31px/50px serif;color:#fff8e7;letter-spacing:4px}
+#hall nav,.dock{position:absolute;width:max-content;max-width:98%;top:10px;left:50%;transform:translateX(-50%);border-radius:16px;background:#fffdfaf5;padding:5px;box-shadow:0 3px 14px #67302a18;border:1px solid #eadcd1;display:flex;align-items:center;gap:4px;justify-content:center}
+.dock{top:auto;bottom:10px;white-space:nowrap}.dock button,#hall nav button{border:0;background:transparent;min-height:36px;padding:6px 10px}.dock button:hover,#hall nav button:hover{background:#f8ebe4}
+.dock #fit{background:#813749;color:white}.dock #pan.active{background:#ecd1ca;color:#793049}
+#pct{font:15px system-ui;min-width:44px;text-align:center}.dock #minus,.dock #plus{font-size:22px;padding:0;width:36px}#hint{padding:3px 10px}
+#hall:not(.picked) nav button,#hall.picked #hint{display:none}
+main.fold{display:block}main.fold aside{display:none}main.fold article{height:100%}
+#app.focus header,#app.focus aside{display:none}#app.focus main{display:block;height:100dvh}#app.focus article{height:100%}#app.focus #toggle{display:none}
+.moving{z-index:8;filter:drop-shadow(0 6px 10px #8b525547)}#toast{bottom:78px}
+@media(max-width:800px){#hint{display:block;padding:1px 5px;font-size:12px}#hall nav{top:5px}.dock{bottom:6px;gap:1px}.dock button,#hall nav button{font-size:13px;padding:5px 7px}#pct{min-width:35px;font-size:12px}.dock #minus,.dock #plus{width:26px}aside{height:clamp(156px,24dvh,210px)}}
+@media(max-height:530px) and (orientation:landscape){main{display:grid;grid-template-columns:230px 1fr}aside{height:auto}#hall:not(.picked) nav{display:none}}
+@media print{body{overflow:visible}#hall nav,.dock,aside{display:none!important}#hall,#view{display:block;position:relative;width:188mm;height:254mm;background:white!important}main,#app.focus main{height:auto;display:block}#world{transform:var(--paper)!important}.seat{box-shadow:none}.stage{box-shadow:none}}
+#toast{top:calc(var(--head,90px) + 6px);bottom:auto;font-size:14px;padding:7px 14px}
+#view .seat:active{outline:3px solid #c59655}
+@media print{#app.focus header{display:flex}.stage{color:#742b3d;background:#fbede1}}
 </style>
 <div id="locked"><h1>花席 ✧ 婚禮座位圖</h1><p>請選擇含名單的私人版 HTML，賓客資料只會在這台裝置處理。</p><input id="code" hidden><input type="file" id="seed" hidden><button class="main" id="unlock">匯入私人版 HTML</button><p>同一瀏覽器下次會自動開啟。共用裝置請在使用後清除本機資料。</p><p id="error"></p></div>
 <div hidden id="app"><header><div><h1>花席 · 婚禮座位圖</h1><div id="status"></div></div><div id="stats"></div><div class="row"><button id="undo">↶ 復原</button><button id="auto" class="main">自動排座</button><button id="add">＋ 圓桌</button><button id="save">儲存與列印</button></div></header>
 <main><aside id="tray"><div class="row"><input id="filter" type="search" placeholder="搜尋姓名"><select id="side"><option>全部</option><option>男方</option><option>女方</option><option>共同</option></select><button id="new">＋ 賓客</button></div><div class="row"><b id="left"></b><small>整組拖入桌</small><button id="up">↑</button><button id="down">↓</button></div><div id="list"></div></aside>
-<article id="hall"><nav><button id="back">移回名單</button><button id="edit">編輯賓客</button><button id="clear">取消選取</button><small id="hint">點選姓名再點空位，或拖到已有人的座位交換</small></nav><div class="stage">❧　婚 禮 舞 台　☙</div><div id="tables"></div></article></main></div>
+<article id="hall"><nav><button id="back">移回名單</button><button id="edit">編輯賓客</button><button id="clear">取消選取</button><small id="hint">雙指縮放 · 拖桌心移桌 · 點桌面放大</small></nav><div id="view"><div id="world"><div class="stage" id="stage">❧　婚 禮 舞 台　☙</div><div id="tables"></div></div></div><div class="dock"><button id="toggle">收合</button><button id="pan">手掌</button><button id="minus">−</button><span id="pct"></span><button id="plus">＋</button><button id="fit">全景</button><button id="focus" aria-label="專注模式">⛶</button></div></article></main></div>
 <dialog id="dlg"></dialog><div hidden id="toast"></div><input type="file" id="file" accept=".json" hidden>
 <script>
 'use strict';
@@ -48,7 +73,7 @@ $('tables').innerHTML=s.tables.map((t,i)=>{
 let n=t.a.length,used=t.a.filter(Boolean),notes=[...new Set(used.map(group))].filter(g=>g.note).map(g=>esc(g.names[0]+' '+g.note));
 return '<section class="table" data-t="'+i+'"><div class="round"><div class="cloth">'+flowers+'<strong>'+esc(t.name)+'</strong><small>'+used.length+' / '+n+'</small><button data-config="'+i+'">桌位設定</button></div>'+t.a.map((id,j)=>{
 let a=2*Math.PI*j/n,g=id&&group(id),hit=id&&matches(id)&&($('filter').value||$('side').selectedIndex);
-return '<button data-j="'+j+'" style="left:'+(50+39*Math.sin(a))+'%;top:'+(50-41*Math.cos(a))+'%;'+(n>10?'width:19%;min-height:11cqw;font-size:3.6cqw':'')+'" class="seat '+(id?'occupied '+(g.side=='男方'?'male':g.side=='共同'?'both':''):'')+(hit||id&&sel?.ids.includes(id)?' chosen':'')+'">'+(id?esc(name(id))+(id.endsWith('.0')?'':'<span>'+esc(g.names[0])+'</span>'):'＋ '+(j+1))+'</button>'}).join('')+'</div><div class="foot">'+notes.join(' · ')+'</div></section>'}).join('');measure()
+return '<button data-j="'+j+'" style="left:'+(50+39*Math.sin(a))+'%;top:'+(50-41*Math.cos(a))+'%;'+(n>10?'width:19%;min-height:11cqw;font-size:3.6cqw':'')+'" class="seat '+(id?'occupied '+(g.side=='男方'?'male':g.side=='共同'?'both':''):'')+(hit||id&&sel?.ids.includes(id)?' chosen':'')+'">'+(id?esc(name(id))+(id.endsWith('.0')?'':'<span>'+esc(g.names[0])+'</span>'):'＋ '+(j+1))+'</button>'}).join('')+'</div><div class="foot">'+notes.join(' · ')+'</div></section>'}).join('');measure();layout()
 }
 function select(el){let t=el.closest('.table'),j=+el.dataset.j;return t?{from:[+t.dataset.t,j],ids:[s.tables[t.dataset.t].a[j]]}:{ids:el.dataset.ids.split(',')}}
 function drop(x,i,j){
@@ -58,26 +83,111 @@ let k=x.ids.length;if(j>=0&&a[j])return msg('請選空位或拖到桌面');let p
 function space(a,k,j=-1){if(k>a.length)return;for(let h=0;h<a.length;h++){let b=Array.from({length:k},(_,l)=>(h+l)%a.length);if(k<=a.length&&(j<0||b.includes(j))&&b.every(i=>!a[i])){if(h==j||j<0)return b}}
 if(j>=0)for(let h=1;h<k;h++){let b=Array.from({length:k},(_,l)=>(a.length+j-h+l)%a.length);if(k<=a.length&&b.every(i=>!a[i]))return b}}
 function remove(x){if(x?.from)change(()=>s.tables[x.from[0]].a[x.from[1]]=null)}
-let drag,ghost,target,raf;
-function over(){if(!drag||!ghost)return;let {x,y}=drag,e=document.elementFromPoint(x,y),area=e?.closest('article'),r=$('hall').getBoundingClientRect();if(area){if(y>r.bottom-46)area.scrollTop+=9;else if(y<r.top+75)area.scrollTop-=9}
-target?.classList.remove('hit');target=e?.closest('.seat,.table,aside,#back');target?.classList.add('hit');raf=requestAnimationFrame(over)}
-document.addEventListener('pointerdown',e=>{let el=e.target.closest('.card,.occupied');if(!el||drag||e.button!==0)return;el.setPointerCapture(e.pointerId);drag={el,id:e.pointerId,x0:e.clientX,y0:e.clientY,item:select(el)}})
-document.addEventListener('pointermove',e=>{if(!drag||drag.id!=e.pointerId)return;let x=drag.x=e.clientX,y=drag.y=e.clientY;if(!ghost&&Math.hypot(x-drag.x0,y-drag.y0)>6){ghost=document.createElement('div');ghost.className='ghost';ghost.textContent=name(drag.item.ids[0])+' · '+drag.item.ids.length+'人';document.body.append(ghost);over()}if(ghost){ghost.style.left=x+'px';ghost.style.top=y+'px'}})
-function end(e){if(!drag||drag.id!=e.pointerId)return;let x=drag.item,moving=!!ghost;drag=null;ghost?.remove();ghost=null;cancelAnimationFrame(raf);target?.classList.remove('hit');if(e.type!='pointerup')return;
-if(!moving){if(sel&&x.from&&sel.from&&sel.ids[0]!=x.ids[0])drop(sel,...x.from);else{sel=sel?.ids[0]==x.ids[0]?null:x;render();if(sel)msg('點空位入座，或選「編輯賓客」')}return}
-let el=document.elementFromPoint(e.clientX,e.clientY),t=el?.closest('.table');if(t)drop(x,+t.dataset.t,+(el.closest('.seat')?.dataset.j??-1));else if(el?.closest('aside,#back'))remove(x)}
-document.addEventListener('pointerup',end);document.addEventListener('pointercancel',end);
-$('tables').onclick=e=>{let c=e.target.closest('[data-config]'),t=e.target.closest('.table');if(c)return config(+c.dataset.config);if(!t||e.target.closest('.occupied'))return;if(sel)drop(sel,+t.dataset.t,+(e.target.closest('.seat')?.dataset.j??-1));else msg('先選取一張姓名卡')}
+const view=$('view'),world=$('world'),hall=$('hall'),stage=$('stage');
+let autoFold=false,keptOpen=false,z=1,tx=0,ty=0,panOnly=false,follow=true,pts=new Map(),action=null,ghost=null,target=null,frame;
+const clamp=(v,l,h)=>Math.min(h,Math.max(l,v));
+function arrange(){
+ let cols=view.clientWidth<view.clientHeight?2:Math.max(3,Math.ceil(Math.sqrt(s.tables.length*1.35)));
+ s.tables.forEach((t,i)=>{if(Number.isFinite(t.x))return;
+ let n=i;do{t.x=n%cols*472;t.y=Math.floor(n/cols)*442;n++}while(s.tables.some(o=>o!==t&&Math.abs(o.x-t.x)<420&&Math.abs(o.y-t.y)<400))})
+ if(!s.stage)s.stage={x:(Math.min(cols,s.tables.length)-1)*236-20,y:-130}
+}
+function bounds(){
+ let a=[...s.tables,s.stage],x=Math.min(...a.map(t=>t.x)),y=Math.min(...a.map(t=>t.y));
+ return {x,y,w:Math.max(...a.map(t=>t.x+(t===s.stage?460:420)))-x,h:Math.max(...a.map(t=>t.y+(t===s.stage?84:406)))-y}
+}
+function paint(){
+ world.style.transform='translate('+tx+'px,'+ty+'px) scale('+z+')';
+ let gap=32*z;while(gap<15)gap*=2;while(gap>34)gap/=2;
+ view.style.backgroundSize=gap+'px '+gap+'px';view.style.backgroundPosition=tx+'px '+ty+'px';$('pct').textContent=Math.round(z*100)+'%'
+}
+function fit(){
+ if(!s||!view.clientWidth)return;follow=true;
+ let {x,y,w,h}=bounds(),W=view.clientWidth,H=view.clientHeight,top=H<320?8:50;
+ z=Math.max(.005,Math.min((W-24)/w,(H-top-74)/h,1.8));tx=(W-w*z)/2-x*z;ty=top+(H-top-74-h*z)/2-y*z;paint()
+}
+function layout(){
+ arrange();[...world.querySelectorAll('.table'),stage].forEach((el,i)=>{let t=s.tables[i]||s.stage;el.style.left=t.x+'px';el.style.top=t.y+'px'});
+ hall.classList.toggle('picked',!!sel);
+ let {x,y,w,h}=bounds(),p=Math.min(702/w,944/h);
+ world.style.setProperty('--paper','translate('+(354-p*(x+w/2))+'px,'+(478-p*(y+h/2))+'px) scale('+p+')');
+ if(waiting().length&&autoFold){autoFold=false;hall.parentElement.classList.remove("fold");$("toggle").textContent="收合";follow=true}if(!waiting().length&&!hall.parentElement.classList.contains("fold")&&!keptOpen){autoFold=true;hall.parentElement.classList.add("fold");$("toggle").textContent="名單";follow=true}if(waiting().length)keptOpen=false;if(follow)fit();else paint()
+}
+new ResizeObserver(()=>{if(s&&s.stage&&follow)fit()}).observe(view)
+function zoom(value,x=view.clientWidth/2,y=view.clientHeight/2){
+ follow=false;let next=clamp(value,.02,4);tx=x-(x-tx)*next/z;ty=y-(y-ty)*next/z;z=next;paint()
+}
+$('fit').onclick=fit;$('plus').onclick=()=>zoom(z*1.32);$('minus').onclick=()=>zoom(z/1.32);
+$('pan').onclick=()=>{panOnly=!panOnly;$('pan').classList.toggle('active',panOnly);$('pan').textContent=panOnly?'移動中':'手掌';msg(panOnly?'手掌模式 · 可從任何位置移動畫布':'可拖動人名、桌子與舞台')};
+$('toggle').onclick=()=>{let folded=hall.parentElement.classList.toggle('fold');autoFold=false;keptOpen=!folded;$('toggle').textContent=folded?'名單':'收合';fit()};
+$('focus').onclick=()=>{$('app').classList.toggle('focus');$('focus').textContent=$('app').classList.contains('focus')?'退出':'⛶';fit()};
+view.addEventListener('wheel',e=>{e.preventDefault();let r=view.getBoundingClientRect();zoom(z*Math.exp(-clamp(e.deltaY,-180,180)*.002),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+function cleanup(){
+ cancelAnimationFrame(frame);ghost?.remove();ghost=null;target?.classList.remove('hit');target=null;
+ if(action?.node){action.node.classList.remove('moving');action.node.style.transform=''}
+}
+function pinch(){
+ cleanup();let [a,b]=pts.values(),r=view.getBoundingClientRect();
+ action={type:'pinch',dist:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),z,wx:((a.x+b.x)/2-r.left-tx)/z,wy:((a.y+b.y)/2-r.top-ty)/z}
+}
+function hover(){
+ if(!ghost)return;let {x,y}=action,r=view.getBoundingClientRect();
+ if(x>r.left&&x<r.right&&y>r.top&&y<r.bottom){
+ let dx=x<r.left+24?6:x>r.right-24?-6:0,dy=y<r.top+24?6:y>r.bottom-24?-6:0;
+ if(dx||dy){follow=false;tx+=dx;ty+=dy;paint()}}
+ let el=document.elementFromPoint(x,y)?.closest('.seat,.cloth,aside,#back');
+ if(el!==target){target?.classList.remove('hit');target=el;target?.classList.add('hit')}
+ frame=requestAnimationFrame(hover)
+}
+document.addEventListener('pointerdown',e=>{
+ let el=e.target,card=el.closest('.card');if(e.button!==0||(!view.contains(el)&&!card)||pts.size>=2)return;
+ e.preventDefault();let id=e.pointerId,x=e.clientX,y=e.clientY;pts.set(id,{x,y});(card||view).setPointerCapture(id);
+ if(pts.size===2)return pinch();
+ let node=el.closest('.table,.stage'),guest=el.closest('.occupied,.card'),type=panOnly&&!card?'pan':guest?'guest':node&&!el.closest('.seat')?'move':'pan';
+ action={type,el,x0:x,y0:y,tx,ty,item:guest?select(guest):null,node:type==='move'?node:null}
+})
+document.addEventListener('pointermove',e=>{
+ if(!pts.has(e.pointerId))return;
+ let x=e.clientX,y=e.clientY,d=action;pts.set(e.pointerId,{x,y});
+ if(d.type==='pinch'){
+ let [a,b]=pts.values(),r=view.getBoundingClientRect();z=clamp(d.z*Math.hypot(a.x-b.x,a.y-b.y)/d.dist,.02,4);
+ tx=(a.x+b.x)/2-r.left-d.wx*z;ty=(a.y+b.y)/2-r.top-d.wy*z;follow=false;paint();return}
+ let dx=x-d.x0,dy=y-d.y0;if(!d.moved&&Math.hypot(dx,dy)<6)return;d.moved=true;d.x=x;d.y=y;
+ if(d.type==='pan'){follow=false;tx=d.tx+dx;ty=d.ty+dy;paint()}
+ if(d.type==='move'){d.node.classList.add('moving');d.node.style.transform='translate('+dx/z+'px,'+dy/z+'px)'}
+ if(d.type==='guest'){
+ if(!ghost){ghost=document.createElement('div');ghost.className='ghost';ghost.textContent=name(d.item.ids[0])+' · '+d.item.ids.length+'人';document.body.append(ghost);hover()}
+ ghost.style.left=x+'px';ghost.style.top=y+'px'}
+})
+function end(e){
+ if(!pts.delete(e.pointerId))return;
+ let d=action;cleanup();action=null;
+ if(pts.size){let [p]=pts.values();action={type:'pan',tx,ty,x0:p.x,y0:p.y,moved:true};return}
+ if(e.type!=='pointerup'||d.type==='pinch')return;
+ if(d.moved){
+ if(d.type==='move'){let t=d.node===stage?s.stage:s.tables[d.node.dataset.t];follow=false;change(()=>{t.x+=Math.round((d.x-d.x0)/z);t.y+=Math.round((d.y-d.y0)/z)})}
+ if(d.type==='guest'){let el=document.elementFromPoint(e.clientX,e.clientY),t=el?.closest('.table');if(t)drop(d.item,+t.dataset.t,+(el.closest('.seat')?.dataset.j??-1));else if(el?.closest('aside,#back'))remove(d.item)}
+ return}
+ if(panOnly&&view.contains(d.el))return;
+ let el=d.el,c=el.closest('[data-config]'),t=el.closest('.table'),x=d.item;
+ if(c)return config(+c.dataset.config);
+ if(x){if(sel&&x.from&&sel.from&&sel.ids[0]!=x.ids[0])drop(sel,...x.from);else{sel=sel?.ids[0]==x.ids[0]?null:x;render()}return}
+ if(t&&sel)return drop(sel,+t.dataset.t,+(el.closest('.seat')?.dataset.j??-1));
+ if(t){let o=s.tables[t.dataset.t];follow=false;z=Math.min((view.clientWidth-20)/420,(view.clientHeight-120)/400,1.6);z=Math.max(.15,z);tx=view.clientWidth/2-z*(o.x+210);ty=view.clientHeight/2-10-z*(o.y+200);paint()}
+ else if(sel){sel=null;render()}
+}
+for(let type of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(type,end)
+window.addEventListener('blur',()=>{cleanup();pts.clear();action=null})
 $('back').onclick=()=>remove(sel);$('clear').onclick=()=>{sel=null;render()};$('filter').oninput=$('side').onchange=render;
-$('undo').onclick=()=>{s=JSON.parse(hist.pop());sel=null;render();persist()}
+$('undo').onclick=()=>{s=JSON.parse(hist.pop());sel=null;render();persist();fit()}
 $('auto').onclick=()=>{
 let w=waiting();if(!w.length)return msg('已全數入座');let m=new Map;for(let id of w){let g=group(id);if(!m.has(g))m.set(g,[]);m.get(g).push(id)}
 change(()=>{for(let a of [...m.values()].sort((a,b)=>b.length-a.length)){let t=s.tables.filter(t=>space(t.a,a.length)).sort((x,y)=>score(y)-score(x))[0];function score(t){return t.a.filter(id=>id&&group(id).side==group(a[0]).side).length*3-t.a.filter(Boolean).length}if(t){let b=space(t.a,a.length);a.forEach((id,j)=>t.a[b[j]]=id)}}});msg('保留已排座位，剩餘 '+waiting().length+' 人待排')}
 let dlg=$('dlg');function modal(title,html,actions){dlg.innerHTML='<h2>'+title+'</h2><p>'+html+'</p>';for(let [label,fn] of Object.entries(actions)){let b=document.createElement('button');b.textContent=label;b.onclick=()=>{if(fn()!==false)dlg.close()};if(!dlg.querySelector('button'))b.className='main';dlg.append(b)}let b=document.createElement('button');b.textContent='關閉';b.onclick=()=>dlg.close();dlg.append(b);dlg.showModal()}
 function config(i){let t=s.tables[i]||{name:'第 '+(i+1)+' 桌',a:Array(10).fill(null)},used=t.a.filter(Boolean),a={'套用':()=>{let n=+$('num').value,u=$('title').value.trim();if(!u||n<used.length||n<4||n>12||!Number.isInteger(n)){alert('請填桌名，席數限 4～12 且須容納現有賓客');return false}
-change(()=>{s.tables[i]={name:u,a:n<t.a.length?[...used,...Array(n-used.length).fill(null)]:[...t.a,...Array(n-t.a.length).fill(null)]};let j=+$('order').value;s.tables.splice(j,0,...s.tables.splice(i,1))});document.querySelectorAll('.table')[+$('order').value].scrollIntoView({block:'center'})}};
+change(()=>{s.tables[i]={...t,name:u,a:n<t.a.length?[...used,...Array(n-used.length).fill(null)]:[...t.a,...Array(n-t.a.length).fill(null)]}});fit()}};
 if(s.tables[i]&&s.tables.length>1)a['刪除此桌']=()=>{if(confirm('此桌賓客會移回待排名單，確定刪除？'))change(()=>s.tables.splice(i,1))}
-modal('圓桌設定','桌名<input id="title" maxlength="7" value="'+esc(t.name)+'">席數（4～12）<input id="num" type="number" value="'+t.a.length+'">會場排列順序<select id="order">'+Array.from({length:Math.max(i+1,s.tables.length)},(_,j)=>'<option value="'+j+'" '+(j==i?'selected':'')+'>位置 '+(j+1)+'</option>').join('')+'</select>',a)}
+modal('圓桌設定','桌名<input id="title" maxlength="7" value="'+esc(t.name)+'">席數（4～12）<input id="num" type="number" value="'+t.a.length+'">',a)}
 $('add').onclick=()=>config(s.tables.length);
 function edit(i){let g=s.groups[i]||{names:[''],side:'共同',note:''},a={'儲存':()=>{let names=[...dlg.querySelectorAll('.nm')].map(e=>e.value.trim());if(!names[0]){alert('請填姓名');return false}while(!names.at(-1))names.pop();names=names.map((n,j)=>n||'同行'+j);change(()=>{s.groups[i]={names,side:$('rel').value,note:$('note').value.trim()};clean()})}};
 function clean(){for(let t of s.tables)t.a=t.a.map(id=>id&&(!group(id)||!name(id))?null:id)}
@@ -92,5 +202,5 @@ $('save').onclick=()=>modal('儲存與列印','每次調整會自動儲存在此
 '列印／PDF':()=>{sel=null;$('filter').value='';$('side').selectedIndex=0;render();setTimeout(()=>print(),100)},
 '清除本機資料':()=>{if(confirm('將移除此瀏覽器的名單和排座紀錄，請先下載備份。確定清除？')){seq++;localStorage.removeItem(storage);localStorage.removeItem('flower-import');location.reload()}},
 '清空座位':()=>{if(confirm('保留名單和桌子，將所有人移回待排？'))change(()=>s.tables.forEach(t=>t.a.fill(null)))}})
-$('file').onchange=async e=>{try{let data=await read(JSON.parse(await e.target.files[0].text()).seating);if(confirm('以備份取代目前排座？'))change(()=>s=data)}catch{msg('無法讀取，請選擇此私人連結的備份')}e.target.value=''}
+$('file').onchange=async e=>{try{let data=await read(JSON.parse(await e.target.files[0].text()).seating);if(confirm('以備份取代目前排座？'))change(()=>s=data),fit()}catch{msg('無法讀取，請選擇此私人連結的備份')}e.target.value=''}
 </script></html>
